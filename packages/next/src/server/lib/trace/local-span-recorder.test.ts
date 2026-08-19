@@ -5,7 +5,11 @@
 import { runInNewContext } from 'node:vm'
 import { setFlagsFromString } from 'node:v8'
 import { SpanStatusCode, trace } from 'next/dist/compiled/@opentelemetry/api'
-import { createLocalSpan, traceLocalSpan } from './local-span-recorder'
+import {
+  createLocalSpan,
+  traceLocalSpan,
+  withPropagatedLocalSpan,
+} from './local-span-recorder'
 import {
   resolveRequestInsightsIdentity,
   runWithRequestInsightsIdentity,
@@ -271,6 +275,24 @@ describe('local recording span', () => {
         parentSpanId: detachedRoot.spanId,
       })
     )
+  })
+
+  it('continues beneath a propagated local-only parent', async () => {
+    await withPropagatedLocalSpan(
+      {
+        traceId: '0123456789abcdef0123456789abcdef',
+        spanId: '0123456789abcdef',
+      },
+      () => traceLocalSpan({ name: 'worker child' }, async () => {})
+    )
+
+    expect(spanRecords).toEqual([
+      expect.objectContaining({
+        name: 'worker child',
+        traceId: '0123456789abcdef0123456789abcdef',
+        parentSpanId: '0123456789abcdef',
+      }),
+    ])
   })
 
   it('uses the request insights identity before the work store exists', () => {

@@ -3,10 +3,11 @@ import type {
   Span,
   SpanOptions,
 } from 'next/dist/compiled/@opentelemetry/api'
-import type { AsyncLocalStorage } from 'async_hooks'
+import { randomBytes } from 'crypto'
 import { SpanStatusCode } from 'next/dist/compiled/@opentelemetry/api'
 import {
   isLocalSpanRecordingEnabled,
+  isLocalSpanSinkActive,
   isRequestInsightsEnabled,
   recordSpan,
   type SpanStoreAttributes,
@@ -18,6 +19,8 @@ import type {
   RequestInsightProxyStatus,
   RequestInsightSource,
 } from '../../../shared/lib/request-insights'
+import { getOrCreateGlobalAsyncLocalStorage } from '../../app-render/async-local-storage'
+import type { LocalSpanParent } from './span-store'
 
 export { isLocalSpanRecordingEnabled } from './span-store'
 
@@ -49,15 +52,16 @@ type TraceLocalSpanOptions = Omit<
   parentSpan?: Span | null
 }
 
-let lastLocalTraceId = 0
-let lastLocalSpanId = 0
-let localSpanAsyncStorage: AsyncLocalStorage<Span> | undefined
+function getRandomHexId(length: number): string {
+  let id: string
+  do {
+    id = randomBytes(length / 2).toString('hex')
+  } while (/^0+$/.test(id))
+  return id
+}
 
-const getLocalTraceId = () =>
-  (++lastLocalTraceId).toString(16).padStart(TRACE_ID_HEX_LENGTH, '0')
-
-const getLocalSpanId = () =>
-  (++lastLocalSpanId).toString(16).padStart(SPAN_ID_HEX_LENGTH, '0')
+const getLocalTraceId = () => getRandomHexId(TRACE_ID_HEX_LENGTH)
+const getLocalSpanId = () => getRandomHexId(SPAN_ID_HEX_LENGTH)
 
 export function createLocalSpan({
   name,
@@ -85,7 +89,7 @@ export function createLocalSpan({
 }
 
 export function getActiveLocalSpan(): Span | undefined {
-  return localSpanAsyncStorage?.getStore()
+  return getLocalSpanAsyncStorage().getStore()
 }
 
 export function isLocalRecordingSpan(span: Span): boolean {
@@ -93,11 +97,26 @@ export function isLocalRecordingSpan(span: Span): boolean {
 }
 
 export function isOpenTelemetryIsolatedSpan(span: Span): boolean {
-  return span instanceof LocalRecordingSpan && span.isOpenTelemetryIsolated()
+  return (
+    span instanceof PropagatedLocalSpan ||
+    (span instanceof LocalRecordingSpan && span.isOpenTelemetryIsolated())
+  )
 }
 
 export function withLocalSpan<T>(span: Span, fn: () => T): T {
   return getLocalSpanAsyncStorage().run(span, fn)
+}
+
+/**
+ * Restores a local-only parent across an execution boundary. The placeholder
+ * is never recorded or exported; spans created inside `fn` inherit only its
+ * trace and span IDs.
+ */
+export function withPropagatedLocalSpan<T>(
+  parent: LocalSpanParent,
+  fn: () => T
+): T {
+  return withLocalSpan(new PropagatedLocalSpan(parent), fn)
 }
 
 /**
@@ -137,37 +156,60 @@ export type LocalSpanRecorder = {
   isLocalRecordingSpan: typeof isLocalRecordingSpan
   isOpenTelemetryIsolatedSpan: typeof isOpenTelemetryIsolatedSpan
   isLocalSpanRecordingEnabled: typeof isLocalSpanRecordingEnabled
+  isLocalSpanSinkActive: typeof isLocalSpanSinkActive
   isRequestInsightsEnabled: typeof isRequestInsightsEnabled
   traceLocalSpan: typeof traceLocalSpan
   withLocalSpan: typeof withLocalSpan
 }
 
-export function registerLocalSpanRecorder(): void {
-  const key = Symbol.for('@next/local-span-recorder')
-  ;(
-    globalThis as typeof globalThis & {
-      [key]?: LocalSpanRecorder
-    }
-  )[key] = {
+const LOCAL_SPAN_RECORDER_KEY = Symbol.for('@next/local-span-recorder')
+
+type GlobalWithLocalSpanRecorder = typeof globalThis & {
+  [LOCAL_SPAN_RECORDER_KEY]?: LocalSpanRecorder
+}
+
+function getLocalSpanRecorderApi(): LocalSpanRecorder {
+  return {
     createLocalSpan,
     getActiveLocalSpan,
     isLocalRecordingSpan,
     isOpenTelemetryIsolatedSpan,
     isLocalSpanRecordingEnabled,
+    isLocalSpanSinkActive,
     isRequestInsightsEnabled,
     traceLocalSpan,
     withLocalSpan,
   }
 }
 
-function getLocalSpanAsyncStorage(): AsyncLocalStorage<Span> {
-  if (!localSpanAsyncStorage) {
-    const { createAsyncLocalStorage } =
-      require('../../app-render/async-local-storage') as typeof import('../../app-render/async-local-storage')
-    localSpanAsyncStorage = createAsyncLocalStorage()
-  }
+export function registerLocalSpanRecorder(): void {
+  ;(globalThis as GlobalWithLocalSpanRecorder)[LOCAL_SPAN_RECORDER_KEY] =
+    getLocalSpanRecorderApi()
+}
 
-  return localSpanAsyncStorage
+/**
+ * Installs Next's local recorder for one async operation in a worker realm.
+ * This does not install an OpenTelemetry provider or exporter.
+ */
+export async function runWithRegisteredLocalSpanRecorder<T>(
+  fn: () => Promise<T>
+): Promise<T> {
+  const target = globalThis as GlobalWithLocalSpanRecorder
+  const previous = target[LOCAL_SPAN_RECORDER_KEY]
+  target[LOCAL_SPAN_RECORDER_KEY] = getLocalSpanRecorderApi()
+  try {
+    return await fn()
+  } finally {
+    if (previous) {
+      target[LOCAL_SPAN_RECORDER_KEY] = previous
+    } else {
+      delete target[LOCAL_SPAN_RECORDER_KEY]
+    }
+  }
+}
+
+function getLocalSpanAsyncStorage() {
+  return getOrCreateGlobalAsyncLocalStorage<Span>('local-span-storage')
 }
 
 type RequestIdentity = {
@@ -178,6 +220,55 @@ type RequestIdentity = {
   htmlRequestId?: string
   route?: string
   url?: string
+}
+
+class PropagatedLocalSpan implements Span {
+  constructor(private readonly parent: LocalSpanParent) {}
+
+  spanContext(): ReturnType<Span['spanContext']> {
+    return {
+      traceId: this.parent.traceId,
+      spanId: this.parent.spanId,
+      traceFlags: 0,
+      isRemote: true,
+    }
+  }
+
+  setAttribute(): this {
+    return this
+  }
+
+  setAttributes(): this {
+    return this
+  }
+
+  addEvent(): this {
+    return this
+  }
+
+  setStatus(): this {
+    return this
+  }
+
+  updateName(): this {
+    return this
+  }
+
+  end(): void {}
+
+  isRecording(): boolean {
+    return false
+  }
+
+  recordException(): void {}
+
+  addLink(): this {
+    return this
+  }
+
+  addLinks(): this {
+    return this
+  }
 }
 
 class LocalRecordingSpan implements Span {

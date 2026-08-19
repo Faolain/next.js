@@ -28,6 +28,20 @@ import {
 } from '../app-render/manifests-singleton'
 import { setBundlerFindSourceMapImplementation } from '../patch-error-inspect'
 import type { ModernSourceMapPayload } from '../lib/source-maps'
+import {
+  createLocalSpanBatch,
+  runWithLocalSpanSink,
+} from '../lib/trace/span-store'
+import {
+  runWithRegisteredLocalSpanRecorder,
+  withPropagatedLocalSpan,
+} from '../lib/trace/local-span-recorder'
+
+// Bound the worker IPC payload independently from Request Insights retention.
+// The count limits per-record serialization/traversal work for many small
+// spans, while the byte limit protects against spans with large payloads.
+const MAX_WORKER_SPAN_BATCH_COUNT = 256
+const MAX_WORKER_SPAN_BATCH_BYTES = 256 * 1024
 
 /**
  * Resolves a chunk's source map by reading the `.map` file the bundler emitted
@@ -310,6 +324,62 @@ export async function runDevValidation(
   message: DevValidationWorkerMessage,
   abortBuffer: SharedArrayBuffer
 ): Promise<DevValidationWorkerResult> {
+  const { signal, cleanup } = createSupersedeSignal(abortBuffer)
+  const localSpanParent = message.localSpanParent
+  const collector = localSpanParent
+    ? createLocalSpanBatch(localSpanParent, {
+        maxSpans: MAX_WORKER_SPAN_BATCH_COUNT,
+        maxBytes: MAX_WORKER_SPAN_BATCH_BYTES,
+      })
+    : null
+
+  if (isTestLoggingEnabled) {
+    console.log(
+      formatValidationEvent({
+        type: 'validation_start',
+        requestId: message.requestId,
+        url: message.request.urlPathname + message.request.urlSearch,
+        responseFinished: message.responseFinished,
+      })
+    )
+  }
+
+  try {
+    const chunks =
+      collector && localSpanParent
+        ? await runWithRegisteredLocalSpanRecorder(() =>
+            withPropagatedLocalSpan(localSpanParent, () =>
+              runWithLocalSpanSink(collector.record, () =>
+                runDevValidationOperation(message, signal)
+              )
+            )
+          )
+        : await runDevValidationOperation(message, signal)
+
+    return {
+      chunks,
+      // Superseded validation is stale as a whole. Do not import a partial
+      // worker trace for a page the user has already left.
+      localSpans: signal.aborted ? null : (collector?.finish() ?? null),
+    }
+  } finally {
+    cleanup()
+    if (isTestLoggingEnabled) {
+      console.log(
+        formatValidationEvent({
+          type: signal.aborted ? 'validation_aborted' : 'validation_end',
+          requestId: message.requestId,
+          url: message.request.urlPathname + message.request.urlSearch,
+        })
+      )
+    }
+  }
+}
+
+async function runDevValidationOperation(
+  message: DevValidationWorkerMessage,
+  signal: AbortSignal
+): Promise<Uint8Array[] | null> {
   // Load the native SWC bindings and wire the code-frame renderer so the errors
   // logged below render with a source-mapped code frame, matching the
   // in-process dev output (the E2E tests snapshot the CLI text between the
@@ -344,67 +414,41 @@ export async function runDevValidation(
     message.additionalClientReferenceManifestPages
   )
 
-  const { signal, cleanup } = createSupersedeSignal(abortBuffer)
-
   if (isTestLoggingEnabled) {
-    console.log(
-      formatValidationEvent({
-        type: 'validation_start',
-        requestId: message.requestId,
-        url: message.request.urlPathname + message.request.urlSearch,
-        responseFinished: message.responseFinished,
-      })
-    )
+    await applyTestValidationDelay(signal)
   }
 
-  try {
-    if (isTestLoggingEnabled) {
-      await applyTestValidationDelay(signal)
-    }
+  if (signal.aborted) {
+    return null
+  }
 
-    if (signal.aborted) {
-      return null
-    }
+  // Crossing into the app-page bundle: the entire validation runs there, so
+  // the client prerenders use the same React the user's client components
+  // resolve through `ComponentMod`.
+  const validationErrors = await ComponentMod.routeModule.runValidationInDev(
+    ComponentMod,
+    message,
+    signal
+  )
 
-    // Crossing into the app-page bundle: the entire validation runs there, so
-    // the client prerenders use the same React the user's client components
-    // resolve through `ComponentMod`.
-    const validationErrors = await ComponentMod.routeModule.runValidationInDev(
-      ComponentMod,
-      message,
-      signal
-    )
+  if (validationErrors === undefined || signal.aborted) {
+    return null
+  }
 
-    if (validationErrors === undefined || signal.aborted) {
-      return null
-    }
-
-    const errors: Error[] = []
-    for (const validationError of validationErrors) {
-      // Log to the worker's stderr; `node-environment` +
-      // `installCodeFrameSupport` render the source-mapped stack and code frame
-      // there, matching the in-process CLI output.
-      console.error(validationError)
-      if (validationError instanceof Error) {
-        errors.push(validationError)
-      }
-    }
-
-    if (errors.length === 0) {
-      return null
-    }
-
-    return await serializeValidationErrorsToFlight(ComponentMod, errors)
-  } finally {
-    cleanup()
-    if (isTestLoggingEnabled) {
-      console.log(
-        formatValidationEvent({
-          type: signal.aborted ? 'validation_aborted' : 'validation_end',
-          requestId: message.requestId,
-          url: message.request.urlPathname + message.request.urlSearch,
-        })
-      )
+  const errors: Error[] = []
+  for (const validationError of validationErrors) {
+    // Log to the worker's stderr; `node-environment` +
+    // `installCodeFrameSupport` render the source-mapped stack and code frame
+    // there, matching the in-process CLI output.
+    console.error(validationError)
+    if (validationError instanceof Error) {
+      errors.push(validationError)
     }
   }
+
+  if (errors.length === 0) {
+    return null
+  }
+
+  return await serializeValidationErrorsToFlight(ComponentMod, errors)
 }

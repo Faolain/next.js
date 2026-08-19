@@ -3,9 +3,11 @@ import {
   getRequestInsightsSnapshot,
 } from './request-insights'
 import {
+  createLocalSpanBatch,
   isLocalSpanRecordingEnabled,
   isRequestInsightsEnabled,
   recordSpan,
+  runWithLocalSpanSink,
   setSpanRecorderForTest,
   type SpanStoreRecord,
 } from './span-store'
@@ -87,6 +89,109 @@ describe('span recording', () => {
           ],
         }),
       ],
+    })
+  })
+
+  it('scopes forwarded span recording without retaining it locally', () => {
+    process.env.__NEXT_REQUEST_INSIGHTS = 'true'
+    const records: SpanStoreRecord[] = []
+
+    runWithLocalSpanSink(
+      (span) => records.push(span),
+      () => {
+        recordSpan({ name: 'worker span', requestId: 'req_worker' })
+      }
+    )
+
+    expect(records).toEqual([
+      expect.objectContaining({
+        name: 'worker span',
+        requestId: 'req_worker',
+      }),
+    ])
+    expect(getRequestInsightsSnapshot()).toEqual({ requests: [] })
+  })
+
+  it('builds a bounded batch under the propagated parent', () => {
+    const batch = createLocalSpanBatch(
+      { traceId: 'main-trace', spanId: 'main-parent' },
+      { maxSpans: 3, maxBytes: 10_000 }
+    )
+
+    batch.record({
+      name: 'worker root',
+      timestamp: 1,
+      traceId: 'worker-trace',
+      spanId: 'worker-root',
+    })
+    batch.record({
+      name: 'worker child',
+      timestamp: 2,
+      traceId: 'worker-trace',
+      spanId: 'worker-child',
+      parentSpanId: 'worker-root',
+      links: [{ traceId: 'worker-trace', spanId: 'worker-root' }],
+    })
+    batch.record({
+      name: 'orphaned worker child',
+      timestamp: 3,
+      spanId: 'worker-orphan',
+      parentSpanId: 'missing-worker-parent',
+    })
+    batch.record({ name: 'over the count limit', timestamp: 4 })
+
+    expect(batch.finish()).toEqual({
+      spans: [
+        expect.objectContaining({
+          name: 'worker root',
+          traceId: 'main-trace',
+          parentSpanId: 'main-parent',
+        }),
+        expect.objectContaining({
+          name: 'worker child',
+          traceId: 'main-trace',
+          parentSpanId: 'worker-root',
+          links: [{ traceId: 'main-trace', spanId: 'worker-root' }],
+        }),
+        expect.objectContaining({
+          name: 'orphaned worker child',
+          traceId: 'main-trace',
+          parentSpanId: 'main-parent',
+        }),
+      ],
+      droppedSpanCount: 1,
+    })
+  })
+
+  it('bounds a local span batch by serialized bytes', () => {
+    const batch = createLocalSpanBatch(
+      { traceId: 'main-trace', spanId: 'main-parent' },
+      { maxSpans: 10, maxBytes: 1 }
+    )
+    batch.record({ name: 'too large', timestamp: 1 })
+
+    expect(batch.finish()).toEqual({ spans: [], droppedSpanCount: 1 })
+  })
+
+  it('does not serialize spans after reaching the count limit', () => {
+    const batch = createLocalSpanBatch(
+      { traceId: 'main-trace', spanId: 'main-parent' },
+      { maxSpans: 1, maxBytes: 10_000 }
+    )
+    batch.record({ name: 'included', timestamp: 1 })
+
+    const spanThatMustNotBeSerialized = {
+      name: 'over the count limit',
+      timestamp: 2,
+      toJSON() {
+        throw new Error('unexpected serialization')
+      },
+    } as SpanStoreRecord
+
+    expect(() => batch.record(spanThatMustNotBeSerialized)).not.toThrow()
+    expect(batch.finish()).toEqual({
+      spans: [expect.objectContaining({ name: 'included' })],
+      droppedSpanCount: 1,
     })
   })
 

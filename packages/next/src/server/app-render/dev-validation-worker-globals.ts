@@ -6,6 +6,7 @@ import type { NextConfigComplete, ValidationLevel } from '../config-shared'
 import type { ImageConfigComplete } from '../../shared/lib/image-config'
 import type { StageEndTimes } from './instant-validation/instant-validation'
 import type { AdvanceableRenderStage } from './staged-rendering'
+import type { LocalSpanBatch, LocalSpanParent } from '../lib/trace/span-store'
 
 /**
  * Cross-module handoff for the dev validation worker (client-module warmup,
@@ -65,6 +66,7 @@ export interface DevValidationSnapshot {
   page: string
   route: string
   requestId: string
+  localSpanParent: LocalSpanParent | null
   responseFinished: boolean
   prefetchMode: PrefetchingMode
   devRenderDidError: boolean
@@ -134,10 +136,15 @@ export type DevValidationWorkerMessage = DevValidationSnapshot &
 
 /**
  * The RSC-encoded `{ errors, errorCodes }` Flight chunks for the dev overlay,
- * or null when validation produced no errors or was aborted. The worker also
- * logs the errors to its own stderr (piped to the parent) with code frames.
+ * or null when validation produced no errors or was aborted. A completed
+ * worker trace is returned as one bounded batch for the parent realm to
+ * consume. The worker also logs errors to its own stderr (piped to the parent)
+ * with code frames.
  */
-export type DevValidationWorkerResult = Uint8Array[] | null
+export type DevValidationWorkerResult = {
+  chunks: Uint8Array[] | null
+  localSpans: LocalSpanBatch | null
+}
 
 /**
  * Worker hook installed by the dev server. Given the render snapshot and the

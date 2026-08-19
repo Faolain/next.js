@@ -355,6 +355,8 @@ class NextTracerImpl implements NextTracer {
     const localSpanRecorder = getLocalSpanRecorder()
     const localSpanRecordingEnabled =
       localSpanRecorder?.isLocalSpanRecordingEnabled() ?? false
+    const localSpanSinkActive =
+      localSpanRecorder?.isLocalSpanSinkActive() ?? false
 
     if (!tracingEnabled && !localSpanRecordingEnabled) {
       return typeof fnOrOptions === 'function' ? fnOrOptions() : fnOrEmpty()
@@ -391,7 +393,8 @@ class NextTracerImpl implements NextTracer {
         process.env.NEXT_OTEL_VERBOSE === '1')
     const shouldTraceSpan =
       shouldDelegateSpan ||
-      (localSpanRecorder?.isRequestInsightsEnabled() ?? false)
+      (localSpanRecorder?.isRequestInsightsEnabled() ?? false) ||
+      localSpanSinkActive
 
     if (!shouldTraceSpan || options.hideSpan) {
       return fn()

@@ -41,7 +41,7 @@ type RequestInsight = {
 }
 
 describe('request insights', () => {
-  const { next } = nextTestSetup({
+  const { next, isTurbopack } = nextTestSetup({
     files: __dirname,
   })
 
@@ -324,6 +324,45 @@ describe('request insights', () => {
           rootSpans?.some((rootSpan) => rootSpan.spanId === span.parentSpanId)
         ).toBe(true)
       }
+
+      const runValidationSpan = pipelineSpans?.find(
+        (span) =>
+          span.attributes?.['next.span_type'] ===
+          'AppRender.instantInsights.runValidation'
+      )
+      const workerLoadSpan = instantInsights?.spans.find(
+        (span) =>
+          span.attributes?.['next.span_type'] ===
+          'LoadComponents.loadRouteModule'
+      )
+      if (isTurbopack) {
+        expect(workerLoadSpan).toEqual(
+          expect.objectContaining({
+            name: 'load route module',
+            traceId: runValidationSpan?.traceId,
+            status: 'ok',
+          })
+        )
+
+        const spansById = new Map(
+          instantInsights?.spans.flatMap((span) =>
+            span.spanId ? [[span.spanId, span] as const] : []
+          )
+        )
+        let ancestor = workerLoadSpan
+        while (
+          ancestor?.parentSpanId &&
+          ancestor.parentSpanId !== runValidationSpan?.spanId
+        ) {
+          ancestor = spansById.get(ancestor.parentSpanId)
+        }
+        expect(ancestor?.parentSpanId).toBe(runValidationSpan?.spanId)
+      } else {
+        // The dev validation worker only runs with Turbopack. Do not invent a
+        // worker span for the in-process Webpack validation path.
+        expect(workerLoadSpan).toBeUndefined()
+      }
+
       expect(
         request?.spans.some(
           (span) =>

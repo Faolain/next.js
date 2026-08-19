@@ -8,6 +8,7 @@ import type {
 } from './dev-validation-worker-globals'
 
 import { isNodeNextResponse } from '../base-http/helpers'
+import { getActiveLocalSpan } from '../lib/trace/local-span-recorder'
 
 /**
  * Builds the serializable snapshot the dev validation worker needs to rebuild
@@ -26,6 +27,9 @@ export async function buildDevValidationSnapshot(
   devRenderDidError: boolean
 ): Promise<DevValidationSnapshot> {
   const requestStore = staticInputs.requestStore
+  // This runs inside the main-thread `Run validation` span. Capture only its
+  // immutable context; worker threads cannot inherit this realm's ALS state.
+  const activeLocalSpan = getActiveLocalSpan()?.spanContext()
   const responseFinished =
     !isNodeNextResponse(ctx.res) || ctx.res.originalResponse.writableFinished
 
@@ -62,6 +66,12 @@ export async function buildDevValidationSnapshot(
     page: ctx.workStore.page,
     route: ctx.workStore.route,
     requestId: ctx.requestId,
+    localSpanParent: activeLocalSpan
+      ? {
+          traceId: activeLocalSpan.traceId,
+          spanId: activeLocalSpan.spanId,
+        }
+      : null,
     responseFinished,
     prefetchMode,
     devRenderDidError,

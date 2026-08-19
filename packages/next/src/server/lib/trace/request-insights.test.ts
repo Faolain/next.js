@@ -1,10 +1,12 @@
 import {
   clearRequestInsightsForTest,
   getRequestInsightsSnapshot,
+  importRequestInsightSpans,
   recordRequestInsightFetch,
   recordRequestInsightSource,
   subscribeRequestInsights,
 } from './request-insights'
+import { runWithRequestInsightsIdentity } from './request-insights-identity'
 import { recordSpan } from './span-store'
 
 const originalRequestInsights = process.env.__NEXT_REQUEST_INSIGHTS
@@ -151,6 +153,59 @@ describe('request insights', () => {
         route: '/dashboard',
       })
     )
+
+    unsubscribe()
+  })
+
+  it('imports a worker span batch with the main-thread identity', () => {
+    process.env.__NEXT_REQUEST_INSIGHTS = 'true'
+    const listener = jest.fn()
+    const unsubscribe = subscribeRequestInsights(listener)
+
+    runWithRequestInsightsIdentity(
+      {
+        requestId: 'instant_1',
+        kind: 'instant-insights',
+        htmlRequestId: 'html_1',
+        url: '/dashboard',
+      },
+      () =>
+        importRequestInsightSpans([
+          {
+            name: 'worker root',
+            timestamp: 1,
+            traceId: 'trace_1',
+            spanId: 'span_1',
+            url: '/worker-only-url',
+          },
+          {
+            name: 'worker child',
+            timestamp: 2,
+            traceId: 'trace_1',
+            spanId: 'span_2',
+            parentSpanId: 'span_1',
+          },
+        ])
+    )
+
+    expect(listener).toHaveBeenCalledTimes(1)
+    expect(getRequestInsightsSnapshot()).toEqual({
+      requests: [
+        expect.objectContaining({
+          requestId: 'instant_1',
+          kind: 'instant-insights',
+          htmlRequestId: 'html_1',
+          url: '/dashboard',
+          spans: [
+            expect.objectContaining({ name: 'worker root' }),
+            expect.objectContaining({
+              name: 'worker child',
+              parentSpanId: 'span_1',
+            }),
+          ],
+        }),
+      ],
+    })
 
     unsubscribe()
   })

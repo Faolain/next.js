@@ -4,6 +4,7 @@ import type {
   RequestInsightProxyStatus,
   RequestInsightSource,
 } from '../../../shared/lib/request-insights'
+import { getOrCreateGlobalAsyncLocalStorage } from '../../app-render/async-local-storage'
 
 export type SpanStoreAttributes = Record<string, AttributeValue>
 
@@ -44,9 +45,94 @@ export type SpanStoreRecord = {
   }
 }
 
+export type LocalSpanParent = {
+  traceId: string
+  spanId: string
+}
+
+export type LocalSpanBatch = {
+  spans: SpanStoreRecord[]
+  droppedSpanCount: number
+}
+
+export function createLocalSpanBatch(
+  parent: LocalSpanParent,
+  {
+    maxSpans,
+    maxBytes,
+  }: {
+    maxSpans: number
+    maxBytes: number
+  }
+) {
+  const spans: SpanStoreRecord[] = []
+  let byteLength = 0
+  let droppedSpanCount = 0
+
+  return {
+    record(span: SpanStoreRecord): void {
+      if (spans.length >= maxSpans) {
+        droppedSpanCount++
+        return
+      }
+
+      const spanByteLength = Buffer.byteLength(JSON.stringify(span), 'utf8')
+      if (byteLength + spanByteLength > maxBytes) {
+        droppedSpanCount++
+        return
+      }
+
+      spans.push(span)
+      byteLength += spanByteLength
+    },
+
+    finish(): LocalSpanBatch {
+      const spanIds = new Set<string>()
+      for (const span of spans) {
+        if (span.spanId) {
+          spanIds.add(span.spanId)
+        }
+      }
+
+      return {
+        spans: spans.map((span) => ({
+          ...span,
+          traceId: parent.traceId,
+          parentSpanId:
+            span.parentSpanId && spanIds.has(span.parentSpanId)
+              ? span.parentSpanId
+              : parent.spanId,
+          links: span.links?.map((link) =>
+            spanIds.has(link.spanId)
+              ? {
+                  ...link,
+                  traceId: parent.traceId,
+                }
+              : link
+          ),
+        })),
+        droppedSpanCount,
+      }
+    },
+  }
+}
+
 type SpanRecorderForTest = (span: SpanStoreRecord) => void
+type LocalSpanSink = (span: SpanStoreRecord) => void
 
 let spanRecorderForTest: SpanRecorderForTest | undefined
+
+function getLocalSpanSinkStorage() {
+  return getOrCreateGlobalAsyncLocalStorage<LocalSpanSink>('local-span-sink')
+}
+
+export function runWithLocalSpanSink<T>(sink: LocalSpanSink, fn: () => T): T {
+  return getLocalSpanSinkStorage().run(sink, fn)
+}
+
+export function isLocalSpanSinkActive(): boolean {
+  return getLocalSpanSinkStorage().getStore() !== undefined
+}
 
 export function recordSpan(record: Omit<SpanStoreRecord, 'timestamp'>): void {
   if (!isLocalSpanRecordingEnabled()) {
@@ -58,9 +144,11 @@ export function recordSpan(record: Omit<SpanStoreRecord, 'timestamp'>): void {
     ...record,
   }
 
+  const localSpanSink = getLocalSpanSinkStorage().getStore()
+  localSpanSink?.(spanRecord)
   spanRecorderForTest?.(spanRecord)
 
-  if (isRequestInsightsEnabled() && spanRecord.requestId) {
+  if (!localSpanSink && isRequestInsightsEnabled() && spanRecord.requestId) {
     const { recordRequestInsightSpan } =
       require('./request-insights') as typeof import('./request-insights')
     recordRequestInsightSpan(spanRecord)
@@ -78,7 +166,11 @@ export function isLocalSpanRecordingEnabled(): boolean {
     return false
   }
 
-  return spanRecorderForTest !== undefined || isRequestInsightsEnabled()
+  return (
+    isLocalSpanSinkActive() ||
+    spanRecorderForTest !== undefined ||
+    isRequestInsightsEnabled()
+  )
 }
 
 export function isRequestInsightsEnabled(): boolean {

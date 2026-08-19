@@ -18,10 +18,17 @@ import {
   trace,
 } from '@opentelemetry/api'
 
-import { setSpanRecorderForTest, type SpanStoreRecord } from './span-store'
+import {
+  isLocalSpanRecordingEnabled,
+  runWithLocalSpanSink,
+  setSpanRecorderForTest,
+  type SpanStoreRecord,
+} from './span-store'
 import {
   registerLocalSpanRecorder,
+  runWithRegisteredLocalSpanRecorder,
   traceLocalSpan,
+  withPropagatedLocalSpan,
 } from './local-span-recorder'
 import {
   AppRouteRouteModuleSpan,
@@ -202,6 +209,46 @@ describe('local span recording', () => {
 
     expect(result).toBe('result')
     expect(getSpanRecords()).toEqual([])
+  })
+
+  it('records traced work beneath a propagated worker parent', async () => {
+    setSpanRecorderForTest(undefined)
+    const workerRecords: SpanStoreRecord[] = []
+    const recorderKey = Symbol.for('@next/local-span-recorder')
+    delete (globalThis as Record<symbol, unknown>)[recorderKey]
+
+    await runWithLocalSpanSink(
+      (span) => workerRecords.push(span),
+      () =>
+        runWithRegisteredLocalSpanRecorder(() =>
+          withPropagatedLocalSpan(
+            {
+              traceId: '0123456789abcdef0123456789abcdef',
+              spanId: '0123456789abcdef',
+            },
+            () => {
+              expect(
+                (globalThis as Record<symbol, unknown>)[recorderKey]
+              ).toBeDefined()
+              expect(isLocalSpanRecordingEnabled()).toBe(true)
+              return getTracer().trace(
+                LoadComponentsSpan.loadRouteModule,
+                { spanName: 'load route module' },
+                async () => undefined
+              )
+            }
+          )
+        )
+    )
+
+    expect(workerRecords).toEqual([
+      expect.objectContaining({
+        name: 'load route module',
+        traceId: '0123456789abcdef0123456789abcdef',
+        parentSpanId: '0123456789abcdef',
+      }),
+    ])
+    registerLocalSpanRecorder()
   })
 
   it('records non-vanilla trace and wrapped spans for request insights', () => {
