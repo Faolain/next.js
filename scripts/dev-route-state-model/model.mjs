@@ -1,0 +1,260 @@
+import assert from 'node:assert/strict'
+
+const sorted = (values) => [...values].sort()
+const objectFromMap = (map) =>
+  Object.fromEntries([...map].sort(([a], [b]) => a.localeCompare(b)))
+
+export function route(pathname, options = {}) {
+  return {
+    pathname,
+    kind: options.kind ?? 'app',
+    dynamic: options.dynamic ?? pathname.includes('['),
+    metadata: options.metadata ?? false,
+    content: options.content ?? (pathname.slice(1) || 'home'),
+    interception: options.interception,
+    definition: options.definition ?? `${options.kind ?? 'app'}:${pathname}`,
+  }
+}
+
+export class ParentModel {
+  constructor({ bundler = 'webpack', publicFiles = [] } = {}) {
+    assert.match(bundler, /^(webpack|turbo)$/)
+    this.bundler = bundler
+    this.publicFiles = new Set(publicFiles)
+    this.fs = {
+      appFiles: new Set(),
+      pageFiles: new Set(),
+      metadata: new Map(),
+      definitions: new Map(),
+      dynamicRoutes: [],
+      nextDataRoutes: new Set(),
+      beforeFiles: [],
+    }
+    this.compilerRoutes = new Set()
+    this.previousWatchpackRoutes = undefined
+    this.previousTurbopackRoutes = undefined
+    this.announcements = []
+    this.actors = new Map()
+  }
+
+  digest() {
+    return {
+      appFiles: sorted(this.fs.appFiles),
+      pageFiles: sorted(this.fs.pageFiles),
+      metadata: objectFromMap(this.fs.metadata),
+      definitions: objectFromMap(this.fs.definitions),
+      dynamicRoutes: this.fs.dynamicRoutes.map((entry) => entry.pathname),
+      nextDataRoutes: sorted(this.fs.nextDataRoutes),
+      beforeFiles: this.fs.beforeFiles.map((entry) => ({ ...entry })),
+      compilerRoutes: sorted(this.compilerRoutes),
+      announcements: this.announcements.map((entry) => ({ ...entry })),
+    }
+  }
+
+  startScan(name, view, options = {}) {
+    this.#addActor(name, this.#scan(view, options))
+  }
+
+  *#scan(view, { failAt } = {}) {
+    const fail = (checkpoint) => {
+      if (failAt === checkpoint) throw new Error(`scan failed at ${checkpoint}`)
+    }
+    const routes = [...view]
+    yield 'entered'
+
+    this.fs.appFiles.clear()
+    this.fs.pageFiles.clear()
+    this.fs.metadata.clear()
+    fail('clear')
+    yield 'membership-cleared'
+
+    for (const entry of routes) {
+      if (entry.metadata) {
+        this.fs.metadata.set(entry.pathname, entry.definition)
+      }
+      if (entry.kind === 'app' && !entry.metadata) {
+        this.fs.appFiles.add(entry.pathname)
+      } else {
+        if (entry.kind === 'page') {
+          this.fs.pageFiles.add(entry.pathname)
+          this.fs.nextDataRoutes.add(entry.pathname)
+        }
+      }
+    }
+    fail('membership')
+    yield 'membership-derived'
+
+    this.fs.definitions.clear()
+    for (const entry of routes) {
+      this.fs.definitions.set(entry.pathname, entry)
+    }
+    fail('definitions')
+    yield 'definitions-replaced'
+
+    for (const entry of routes) {
+      if (entry.interception) {
+        this.fs.beforeFiles.push({
+          source: entry.interception.source,
+          destination: entry.pathname,
+        })
+      }
+    }
+    fail('interception')
+    yield 'interception-rewrites-appended'
+
+    this.fs.dynamicRoutes = [...routes, ...routes]
+    fail('dynamic')
+    yield 'dynamic-routes-replaced'
+
+    const currentRoutes = new Set(
+      routes.map((entry) => entry.pathname)
+    )
+    if (this.bundler === 'webpack') {
+      if (this.previousWatchpackRoutes) {
+        this.#announceDiff(this.previousWatchpackRoutes, currentRoutes)
+      }
+      this.previousWatchpackRoutes = currentRoutes
+    }
+    yield 'announcements-sent'
+    return 'completed'
+  }
+
+  updateTurbopack(routes) {
+    const current = new Set(routes)
+    const previous = this.previousTurbopackRoutes
+    this.previousTurbopackRoutes = current
+    this.compilerRoutes = current
+    if (previous) this.#announceDiff(previous, current)
+  }
+
+  setCompilerRoutes(routes) {
+    this.compilerRoutes = new Set(routes)
+  }
+
+  startRequest(name, pathname, options = {}) {
+    this.#addActor(name, this.#request(pathname, options))
+  }
+
+  *#request(pathname, { rsc = false } = {}) {
+    yield 'started'
+    const rewrite = rsc
+      ? this.fs.beforeFiles.find((entry) => entry.source === pathname)
+      : undefined
+    const resolvedPathname = rewrite?.destination ?? pathname
+    yield 'rewrites-read'
+
+    const publicMatch = this.publicFiles.has(resolvedPathname)
+    let routeMatch = this.#exactMatch(resolvedPathname)
+    yield 'exact-state-read'
+
+    if (!routeMatch) {
+      const dynamic = this.fs.dynamicRoutes.find((entry) =>
+        this.#matches(entry.pathname, resolvedPathname)
+      )
+      yield 'dynamic-state-read'
+      if (dynamic) routeMatch = this.#exactMatch(dynamic.pathname)
+    }
+
+    if (routeMatch) {
+      const compilerRoute = routeMatch.dynamicPattern ?? resolvedPathname
+      yield 'before-ensure'
+      if (!this.compilerRoutes.has(compilerRoute)) routeMatch = undefined
+      yield 'after-ensure'
+    }
+
+    const conflict =
+      publicMatch &&
+      (this.fs.appFiles.has(resolvedPathname) ||
+        this.fs.pageFiles.has(resolvedPathname))
+    yield 'conflict-state-read'
+
+    return conflict
+      ? { status: 500, outcome: 'public-route-conflict' }
+      : publicMatch
+        ? { status: 200, outcome: 'public' }
+        : routeMatch
+          ? {
+              status: 200,
+              outcome: routeMatch.kind,
+              content: routeMatch.content,
+            }
+          : { status: 404, outcome: 'not-found' }
+  }
+
+  request(pathname, options) {
+    const name = `request:${this.actors.size}`
+    this.startRequest(name, pathname, options)
+    return this.run(name)
+  }
+
+  dataRequest(pathname) {
+    const prefix = '/_next/data/development'
+    assert(pathname.startsWith(prefix) && pathname.endsWith('.json'))
+    const page = pathname.slice(prefix.length, -'.json'.length) || '/'
+    if (!this.fs.nextDataRoutes.has(page)) {
+      return { status: 404, outcome: 'not-found' }
+    }
+    const match = this.#exactMatch(page)
+    return match && match.kind === 'page' && this.compilerRoutes.has(page)
+      ? { status: 200, outcome: 'page-data' }
+      : { status: 404, outcome: 'not-found' }
+  }
+
+  metadataRequest(pathname) {
+    return this.fs.metadata.has(pathname)
+      ? { status: 200, outcome: 'metadata' }
+      : { status: 404, outcome: 'not-found' }
+  }
+
+  step(name, expected) {
+    const actor = this.actors.get(name)
+    assert(actor && !actor.done, `actor ${name} is not runnable`)
+    const result = actor.iterator.next()
+    actor.done = result.done
+    actor.value = result.value
+    if (expected) assert.equal(result.value, expected)
+    return result
+  }
+
+  run(name) {
+    let result
+    do result = this.step(name)
+    while (!result.done)
+    return result.value
+  }
+
+  #exactMatch(pathname) {
+    const definition = this.fs.definitions.get(pathname)
+    if (!definition) return undefined
+    return {
+      kind: definition.kind,
+      content: definition.content,
+      dynamicPattern: pathname.includes('[') ? pathname : undefined,
+    }
+  }
+
+  #announceDiff(previous, current) {
+    for (const pathname of sorted([...current].filter((x) => !previous.has(x)))) {
+      this.announcements.push({ type: 'added', pathname })
+    }
+    for (const pathname of sorted([...previous].filter((x) => !current.has(x)))) {
+      this.announcements.push({ type: 'removed', pathname })
+    }
+  }
+
+  #matches(pattern, pathname) {
+    const patternParts = pattern.split('/')
+    const pathnameParts = pathname.split('/')
+    return (
+      patternParts.length === pathnameParts.length &&
+      patternParts.every((part, index) =>
+        part.startsWith('[') ? pathnameParts[index].length > 0 : part === pathnameParts[index]
+      )
+    )
+  }
+
+  #addActor(name, iterator) {
+    assert(!this.actors.has(name), `duplicate actor ${name}`)
+    this.actors.set(name, { iterator, done: false, value: undefined })
+  }
+}

@@ -1,0 +1,979 @@
+[
+  {
+    "name": "app-exact-lifecycle",
+    "generations": [
+      {
+        "state": {
+          "appFiles": [
+            "/existing"
+          ],
+          "pageFiles": [],
+          "staticMetadataFiles": [],
+          "nextDataRoutes": [],
+          "pageDefinitions": [],
+          "appDefinitions": [
+            "/existing"
+          ],
+          "dynamicRoutes": [
+            "/existing",
+            "/existing"
+          ],
+          "generatedInterceptionRewrites": [],
+          "allBeforeFilesRewrites": [],
+          "sortedRoutes": [
+            "/existing"
+          ]
+        },
+        "announcements": [],
+        "requests": [
+          {
+            "pathname": "/existing",
+            "status": 200,
+            "bodyClass": "existing"
+          },
+          {
+            "pathname": "/added",
+            "status": 404,
+            "bodyClass": "not-found"
+          },
+          {
+            "pathname": "/renamed",
+            "status": 404,
+            "bodyClass": "not-found"
+          }
+        ]
+      },
+      {
+        "state": {
+          "appFiles": [
+            "/added",
+            "/existing"
+          ],
+          "pageFiles": [],
+          "staticMetadataFiles": [],
+          "nextDataRoutes": [],
+          "pageDefinitions": [],
+          "appDefinitions": [
+            "/added",
+            "/existing"
+          ],
+          "dynamicRoutes": [
+            "/added",
+            "/existing",
+            "/added",
+            "/existing"
+          ],
+          "generatedInterceptionRewrites": [],
+          "allBeforeFilesRewrites": [],
+          "sortedRoutes": [
+            "/added",
+            "/existing"
+          ]
+        },
+        "announcements": [
+          {
+            "type": "added",
+            "pathname": "/added"
+          }
+        ],
+        "requests": [
+          {
+            "pathname": "/existing",
+            "status": 200,
+            "bodyClass": "existing"
+          },
+          {
+            "pathname": "/added",
+            "status": 200,
+            "bodyClass": "added"
+          },
+          {
+            "pathname": "/renamed",
+            "status": 404,
+            "bodyClass": "not-found"
+          }
+        ]
+      },
+      {
+        "state": {
+          "appFiles": [
+            "/existing",
+            "/renamed"
+          ],
+          "pageFiles": [],
+          "staticMetadataFiles": [],
+          "nextDataRoutes": [],
+          "pageDefinitions": [],
+          "appDefinitions": [
+            "/existing",
+            "/renamed"
+          ],
+          "dynamicRoutes": [
+            "/existing",
+            "/renamed",
+            "/existing",
+            "/renamed"
+          ],
+          "generatedInterceptionRewrites": [],
+          "allBeforeFilesRewrites": [],
+          "sortedRoutes": [
+            "/existing",
+            "/renamed"
+          ]
+        },
+        "announcements": [
+          {
+            "type": "added",
+            "pathname": "/added"
+          },
+          {
+            "type": "added",
+            "pathname": "/renamed"
+          },
+          {
+            "type": "removed",
+            "pathname": "/added"
+          }
+        ],
+        "requests": [
+          {
+            "pathname": "/existing",
+            "status": 200,
+            "bodyClass": "existing"
+          },
+          {
+            "pathname": "/added",
+            "status": 404,
+            "bodyClass": "not-found"
+          },
+          {
+            "pathname": "/renamed",
+            "status": 200,
+            "bodyClass": "renamed"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "pages-exact-lifecycle",
+    "generations": [
+      {
+        "state": {
+          "appFiles": [],
+          "pageFiles": [
+            "/existing"
+          ],
+          "staticMetadataFiles": [],
+          "nextDataRoutes": [
+            "/existing"
+          ],
+          "pageDefinitions": [
+            "/existing"
+          ],
+          "appDefinitions": [],
+          "dynamicRoutes": [
+            "/existing",
+            "/existing"
+          ],
+          "generatedInterceptionRewrites": [],
+          "allBeforeFilesRewrites": [],
+          "sortedRoutes": [
+            "/existing"
+          ]
+        },
+        "announcements": [],
+        "requests": [
+          {
+            "pathname": "/existing",
+            "status": 200,
+            "bodyClass": "existing"
+          },
+          {
+            "pathname": "/added",
+            "status": 404,
+            "bodyClass": "not-found"
+          }
+        ]
+      },
+      {
+        "state": {
+          "appFiles": [],
+          "pageFiles": [
+            "/added",
+            "/existing"
+          ],
+          "staticMetadataFiles": [],
+          "nextDataRoutes": [
+            "/added",
+            "/existing"
+          ],
+          "pageDefinitions": [
+            "/added",
+            "/existing"
+          ],
+          "appDefinitions": [],
+          "dynamicRoutes": [
+            "/added",
+            "/existing",
+            "/added",
+            "/existing"
+          ],
+          "generatedInterceptionRewrites": [],
+          "allBeforeFilesRewrites": [],
+          "sortedRoutes": [
+            "/added",
+            "/existing"
+          ]
+        },
+        "announcements": [
+          {
+            "type": "added",
+            "pathname": "/added"
+          }
+        ],
+        "requests": [
+          {
+            "pathname": "/existing",
+            "status": 200,
+            "bodyClass": "existing"
+          },
+          {
+            "pathname": "/added",
+            "status": 200,
+            "bodyClass": "added"
+          }
+        ]
+      },
+      {
+        "state": {
+          "appFiles": [],
+          "pageFiles": [
+            "/existing"
+          ],
+          "staticMetadataFiles": [],
+          "nextDataRoutes": [
+            "/added",
+            "/existing"
+          ],
+          "pageDefinitions": [
+            "/existing"
+          ],
+          "appDefinitions": [],
+          "dynamicRoutes": [
+            "/existing",
+            "/existing"
+          ],
+          "generatedInterceptionRewrites": [],
+          "allBeforeFilesRewrites": [],
+          "sortedRoutes": [
+            "/existing"
+          ]
+        },
+        "announcements": [
+          {
+            "type": "added",
+            "pathname": "/added"
+          },
+          {
+            "type": "removed",
+            "pathname": "/added"
+          }
+        ],
+        "requests": [
+          {
+            "pathname": "/existing",
+            "status": 200,
+            "bodyClass": "existing"
+          },
+          {
+            "pathname": "/added",
+            "status": 404,
+            "bodyClass": "not-found"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "app-dynamic-lifecycle",
+    "generations": [
+      {
+        "state": {
+          "appFiles": [
+            "/posts/[id]"
+          ],
+          "pageFiles": [],
+          "staticMetadataFiles": [],
+          "nextDataRoutes": [],
+          "pageDefinitions": [],
+          "appDefinitions": [
+            "/posts/[id]"
+          ],
+          "dynamicRoutes": [
+            "/posts/[id]",
+            "/posts/[id]"
+          ],
+          "generatedInterceptionRewrites": [],
+          "allBeforeFilesRewrites": [],
+          "sortedRoutes": [
+            "/posts/[id]"
+          ]
+        },
+        "announcements": [],
+        "requests": [
+          {
+            "pathname": "/posts/123",
+            "status": 200,
+            "bodyClass": "dynamic-app"
+          },
+          {
+            "pathname": "/posts",
+            "status": 404,
+            "bodyClass": "not-found"
+          },
+          {
+            "pathname": "/posts/123/more",
+            "status": 404,
+            "bodyClass": "not-found"
+          }
+        ]
+      },
+      {
+        "state": {
+          "appFiles": [],
+          "pageFiles": [],
+          "staticMetadataFiles": [],
+          "nextDataRoutes": [],
+          "pageDefinitions": [],
+          "appDefinitions": [],
+          "dynamicRoutes": [],
+          "generatedInterceptionRewrites": [],
+          "allBeforeFilesRewrites": [],
+          "sortedRoutes": []
+        },
+        "announcements": [
+          {
+            "type": "removed",
+            "pathname": "/posts/[id]"
+          }
+        ],
+        "requests": [
+          {
+            "pathname": "/posts/123",
+            "status": 404,
+            "bodyClass": "not-found"
+          },
+          {
+            "pathname": "/posts",
+            "status": 404,
+            "bodyClass": "not-found"
+          },
+          {
+            "pathname": "/posts/123/more",
+            "status": 404,
+            "bodyClass": "not-found"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "pages-dynamic-lifecycle",
+    "generations": [
+      {
+        "state": {
+          "appFiles": [],
+          "pageFiles": [
+            "/posts/[id]"
+          ],
+          "staticMetadataFiles": [],
+          "nextDataRoutes": [
+            "/posts/[id]"
+          ],
+          "pageDefinitions": [
+            "/posts/[id]"
+          ],
+          "appDefinitions": [],
+          "dynamicRoutes": [
+            "/posts/[id]",
+            "/posts/[id]"
+          ],
+          "generatedInterceptionRewrites": [],
+          "allBeforeFilesRewrites": [],
+          "sortedRoutes": [
+            "/posts/[id]"
+          ]
+        },
+        "announcements": [],
+        "requests": [
+          {
+            "pathname": "/posts/123",
+            "status": 200,
+            "bodyClass": "dynamic-pages"
+          },
+          {
+            "pathname": "/posts",
+            "status": 404,
+            "bodyClass": "not-found"
+          }
+        ]
+      },
+      {
+        "state": {
+          "appFiles": [],
+          "pageFiles": [],
+          "staticMetadataFiles": [],
+          "nextDataRoutes": [
+            "/posts/[id]"
+          ],
+          "pageDefinitions": [],
+          "appDefinitions": [],
+          "dynamicRoutes": [],
+          "generatedInterceptionRewrites": [],
+          "allBeforeFilesRewrites": [],
+          "sortedRoutes": []
+        },
+        "announcements": [
+          {
+            "type": "removed",
+            "pathname": "/posts/[id]"
+          }
+        ],
+        "requests": [
+          {
+            "pathname": "/posts/123",
+            "status": 404,
+            "bodyClass": "not-found"
+          },
+          {
+            "pathname": "/posts",
+            "status": 404,
+            "bodyClass": "not-found"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "static-over-dynamic",
+    "generations": [
+      {
+        "state": {
+          "appFiles": [
+            "/posts/[id]"
+          ],
+          "pageFiles": [
+            "/posts/123"
+          ],
+          "staticMetadataFiles": [],
+          "nextDataRoutes": [
+            "/posts/123"
+          ],
+          "pageDefinitions": [
+            "/posts/123"
+          ],
+          "appDefinitions": [
+            "/posts/[id]"
+          ],
+          "dynamicRoutes": [
+            "/posts/123",
+            "/posts/[id]",
+            "/posts/123",
+            "/posts/[id]"
+          ],
+          "generatedInterceptionRewrites": [],
+          "allBeforeFilesRewrites": [],
+          "sortedRoutes": [
+            "/posts/123",
+            "/posts/[id]"
+          ]
+        },
+        "announcements": [],
+        "requests": [
+          {
+            "pathname": "/posts/123",
+            "status": 200,
+            "bodyClass": "static-pages"
+          },
+          {
+            "pathname": "/posts/456",
+            "status": 200,
+            "bodyClass": "dynamic-app"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "route-group-normalization",
+    "generations": [
+      {
+        "state": {
+          "appFiles": [
+            "/grouped"
+          ],
+          "pageFiles": [],
+          "staticMetadataFiles": [],
+          "nextDataRoutes": [],
+          "pageDefinitions": [],
+          "appDefinitions": [
+            "/grouped"
+          ],
+          "dynamicRoutes": [
+            "/grouped",
+            "/grouped"
+          ],
+          "generatedInterceptionRewrites": [],
+          "allBeforeFilesRewrites": [],
+          "sortedRoutes": [
+            "/grouped"
+          ]
+        },
+        "announcements": [],
+        "requests": [
+          {
+            "pathname": "/grouped",
+            "status": 200,
+            "bodyClass": "other"
+          },
+          {
+            "pathname": "/(group)/grouped",
+            "status": 404,
+            "bodyClass": "not-found"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "unchanged-route-set",
+    "generations": [
+      {
+        "state": {
+          "appFiles": [
+            "/same"
+          ],
+          "pageFiles": [],
+          "staticMetadataFiles": [],
+          "nextDataRoutes": [],
+          "pageDefinitions": [],
+          "appDefinitions": [
+            "/same"
+          ],
+          "dynamicRoutes": [
+            "/same",
+            "/same"
+          ],
+          "generatedInterceptionRewrites": [],
+          "allBeforeFilesRewrites": [],
+          "sortedRoutes": [
+            "/same"
+          ]
+        },
+        "announcements": [],
+        "requests": [
+          {
+            "pathname": "/same",
+            "status": 200,
+            "bodyClass": "other"
+          }
+        ]
+      },
+      {
+        "state": {
+          "appFiles": [
+            "/same"
+          ],
+          "pageFiles": [],
+          "staticMetadataFiles": [],
+          "nextDataRoutes": [],
+          "pageDefinitions": [],
+          "appDefinitions": [
+            "/same"
+          ],
+          "dynamicRoutes": [
+            "/same",
+            "/same"
+          ],
+          "generatedInterceptionRewrites": [],
+          "allBeforeFilesRewrites": [],
+          "sortedRoutes": [
+            "/same"
+          ]
+        },
+        "announcements": [],
+        "requests": [
+          {
+            "pathname": "/same",
+            "status": 200,
+            "bodyClass": "other"
+          }
+        ]
+      },
+      {
+        "state": {
+          "appFiles": [
+            "/same"
+          ],
+          "pageFiles": [],
+          "staticMetadataFiles": [],
+          "nextDataRoutes": [],
+          "pageDefinitions": [],
+          "appDefinitions": [
+            "/same"
+          ],
+          "dynamicRoutes": [
+            "/same",
+            "/same"
+          ],
+          "generatedInterceptionRewrites": [],
+          "allBeforeFilesRewrites": [],
+          "sortedRoutes": [
+            "/same"
+          ]
+        },
+        "announcements": [],
+        "requests": [
+          {
+            "pathname": "/same",
+            "status": 200,
+            "bodyClass": "other"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "pages-data-lifecycle",
+    "generations": [
+      {
+        "state": {
+          "appFiles": [],
+          "pageFiles": [
+            "/page"
+          ],
+          "staticMetadataFiles": [],
+          "nextDataRoutes": [
+            "/page"
+          ],
+          "pageDefinitions": [
+            "/page"
+          ],
+          "appDefinitions": [],
+          "dynamicRoutes": [
+            "/page",
+            "/page"
+          ],
+          "generatedInterceptionRewrites": [],
+          "allBeforeFilesRewrites": [],
+          "sortedRoutes": [
+            "/page"
+          ]
+        },
+        "announcements": [],
+        "requests": [
+          {
+            "pathname": "/_next/data/development/page.json",
+            "status": 200,
+            "bodyClass": "other"
+          }
+        ]
+      },
+      {
+        "state": {
+          "appFiles": [],
+          "pageFiles": [],
+          "staticMetadataFiles": [],
+          "nextDataRoutes": [
+            "/page"
+          ],
+          "pageDefinitions": [],
+          "appDefinitions": [],
+          "dynamicRoutes": [],
+          "generatedInterceptionRewrites": [],
+          "allBeforeFilesRewrites": [],
+          "sortedRoutes": []
+        },
+        "announcements": [
+          {
+            "type": "removed",
+            "pathname": "/page"
+          }
+        ],
+        "requests": [
+          {
+            "pathname": "/_next/data/development/page.json",
+            "status": 404,
+            "bodyClass": "not-found"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "static-metadata-lifecycle",
+    "generations": [
+      {
+        "state": {
+          "appFiles": [],
+          "pageFiles": [],
+          "staticMetadataFiles": [
+            "/favicon.ico"
+          ],
+          "nextDataRoutes": [],
+          "pageDefinitions": [],
+          "appDefinitions": [
+            "/favicon.ico"
+          ],
+          "dynamicRoutes": [
+            "/favicon.ico",
+            "/favicon.ico"
+          ],
+          "generatedInterceptionRewrites": [],
+          "allBeforeFilesRewrites": [],
+          "sortedRoutes": [
+            "/favicon.ico"
+          ]
+        },
+        "announcements": [],
+        "requests": [
+          {
+            "pathname": "/favicon.ico",
+            "status": 200,
+            "bodyClass": "other"
+          }
+        ]
+      },
+      {
+        "state": {
+          "appFiles": [],
+          "pageFiles": [],
+          "staticMetadataFiles": [],
+          "nextDataRoutes": [],
+          "pageDefinitions": [],
+          "appDefinitions": [],
+          "dynamicRoutes": [],
+          "generatedInterceptionRewrites": [],
+          "allBeforeFilesRewrites": [],
+          "sortedRoutes": []
+        },
+        "announcements": [
+          {
+            "type": "removed",
+            "pathname": "/favicon.ico"
+          }
+        ],
+        "requests": [
+          {
+            "pathname": "/favicon.ico",
+            "status": 404,
+            "bodyClass": "not-found"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "public-without-route",
+    "generations": [
+      {
+        "state": {
+          "appFiles": [
+            "/"
+          ],
+          "pageFiles": [],
+          "staticMetadataFiles": [],
+          "nextDataRoutes": [],
+          "pageDefinitions": [],
+          "appDefinitions": [
+            "/"
+          ],
+          "dynamicRoutes": [
+            "/",
+            "/"
+          ],
+          "generatedInterceptionRewrites": [],
+          "allBeforeFilesRewrites": [],
+          "sortedRoutes": [
+            "/"
+          ]
+        },
+        "announcements": [],
+        "requests": [
+          {
+            "pathname": "/same.txt",
+            "status": 200,
+            "bodyClass": "public-value"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "public-app-conflict",
+    "generations": [
+      {
+        "state": {
+          "appFiles": [
+            "/same"
+          ],
+          "pageFiles": [],
+          "staticMetadataFiles": [],
+          "nextDataRoutes": [],
+          "pageDefinitions": [],
+          "appDefinitions": [
+            "/same"
+          ],
+          "dynamicRoutes": [
+            "/same",
+            "/same"
+          ],
+          "generatedInterceptionRewrites": [],
+          "allBeforeFilesRewrites": [],
+          "sortedRoutes": [
+            "/same"
+          ]
+        },
+        "announcements": [],
+        "requests": [
+          {
+            "pathname": "/same",
+            "status": 500,
+            "bodyClass": "error"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "public-pages-conflict",
+    "generations": [
+      {
+        "state": {
+          "appFiles": [],
+          "pageFiles": [
+            "/same"
+          ],
+          "staticMetadataFiles": [],
+          "nextDataRoutes": [
+            "/same"
+          ],
+          "pageDefinitions": [
+            "/same"
+          ],
+          "appDefinitions": [],
+          "dynamicRoutes": [
+            "/same",
+            "/same"
+          ],
+          "generatedInterceptionRewrites": [],
+          "allBeforeFilesRewrites": [],
+          "sortedRoutes": [
+            "/same"
+          ]
+        },
+        "announcements": [],
+        "requests": [
+          {
+            "pathname": "/same",
+            "status": 500,
+            "bodyClass": "error"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "interception-rewrite-lifecycle",
+    "generations": [
+      {
+        "state": {
+          "appFiles": [
+            "/(.)feed",
+            "/feed"
+          ],
+          "pageFiles": [],
+          "staticMetadataFiles": [],
+          "nextDataRoutes": [],
+          "pageDefinitions": [],
+          "appDefinitions": [
+            "/(.)feed",
+            "/feed"
+          ],
+          "dynamicRoutes": [
+            "/(.)feed",
+            "/feed",
+            "/(.)feed",
+            "/feed"
+          ],
+          "generatedInterceptionRewrites": [
+            {
+              "source": "/feed",
+              "destination": "/(.)feed"
+            }
+          ],
+          "allBeforeFilesRewrites": [
+            {
+              "source": "/feed",
+              "destination": "/(.)feed"
+            }
+          ],
+          "sortedRoutes": [
+            "/(.)feed",
+            "/feed"
+          ]
+        },
+        "announcements": [],
+        "requests": [
+          {
+            "pathname": "/feed",
+            "status": 200,
+            "bodyClass": "intercepted-feed"
+          }
+        ]
+      },
+      {
+        "state": {
+          "appFiles": [
+            "/feed"
+          ],
+          "pageFiles": [],
+          "staticMetadataFiles": [],
+          "nextDataRoutes": [],
+          "pageDefinitions": [],
+          "appDefinitions": [
+            "/feed"
+          ],
+          "dynamicRoutes": [
+            "/feed",
+            "/feed"
+          ],
+          "generatedInterceptionRewrites": [],
+          "allBeforeFilesRewrites": [
+            {
+              "source": "/feed",
+              "destination": "/(.)feed"
+            }
+          ],
+          "sortedRoutes": [
+            "/feed"
+          ]
+        },
+        "announcements": [
+          {
+            "type": "removed",
+            "pathname": "/(.)feed"
+          }
+        ],
+        "requests": [
+          {
+            "pathname": "/feed",
+            "status": 404,
+            "bodyClass": "not-found"
+          }
+        ]
+      }
+    ]
+  }
+]
