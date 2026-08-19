@@ -21,12 +21,12 @@ and cross-producer schedules that ordinary file mutation cannot make
 deterministic. Each later model commit changes one invariant and stays green
 before the matching production and end-to-end change is introduced.
 
-This revision also processes captured scan views in aggregation order. A later
-scan cannot begin while an earlier scan is suspended, so an older complete view
-cannot overwrite a newer one. Request-wide generation consistency and
-cross-producer Turbopack readiness remain explicitly broken for later
-invariants. The model is proof scaffolding, not production architecture, and is
-removed at the end of the series.
+This revision also captures one published route generation for every
+route-state decision in a request, including generated rewrites, exact and
+dynamic matching, and the later public-file conflict check. Compiler readiness
+remains separately owned. Cross-producer Turbopack readiness is the one
+remaining explicitly broken invariant. The model is proof scaffolding, not
+production architecture, and is removed at the end of the series.
 
 ## Coverage map
 

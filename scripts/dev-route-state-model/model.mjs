@@ -148,23 +148,24 @@ export class ParentModel {
   }
 
   *#request(pathname, { rsc = false } = {}) {
+    const routeState = this.routeState
     yield 'started'
     const rewrite = rsc
-      ? this.fs.beforeFiles.find((entry) => entry.source === pathname)
+      ? routeState.beforeFiles.find((entry) => entry.source === pathname)
       : undefined
     const resolvedPathname = rewrite?.destination ?? pathname
     yield 'rewrites-read'
 
     const publicMatch = this.publicFiles.has(resolvedPathname)
-    let routeMatch = this.#exactMatch(resolvedPathname)
+    let routeMatch = this.#exactMatch(routeState, resolvedPathname)
     yield 'exact-state-read'
 
     if (!routeMatch) {
-      const dynamic = this.fs.dynamicRoutes.find((entry) =>
+      const dynamic = routeState.dynamicRoutes.find((entry) =>
         this.#matches(entry.pathname, resolvedPathname)
       )
       yield 'dynamic-state-read'
-      if (dynamic) routeMatch = this.#exactMatch(dynamic.pathname)
+      if (dynamic) routeMatch = this.#exactMatch(routeState, dynamic.pathname)
     }
 
     if (routeMatch) {
@@ -176,8 +177,8 @@ export class ParentModel {
 
     const conflict =
       publicMatch &&
-      (this.fs.appFiles.has(resolvedPathname) ||
-        this.fs.pageFiles.has(resolvedPathname))
+      (routeState.appFiles.has(resolvedPathname) ||
+        routeState.pageFiles.has(resolvedPathname))
     yield 'conflict-state-read'
 
     return conflict
@@ -206,7 +207,7 @@ export class ParentModel {
     if (!this.fs.nextDataRoutes.has(page)) {
       return { status: 404, outcome: 'not-found' }
     }
-    const match = this.#exactMatch(page)
+    const match = this.#exactMatch(this.routeState, page)
     return match && match.kind === 'page' && this.compilerRoutes.has(page)
       ? { status: 200, outcome: 'page-data' }
       : { status: 404, outcome: 'not-found' }
@@ -252,8 +253,8 @@ export class ParentModel {
     return result.value
   }
 
-  #exactMatch(pathname) {
-    const definition = this.fs.definitions.get(pathname)
+  #exactMatch(routeState, pathname) {
+    const definition = routeState.definitions.get(pathname)
     if (!definition) return undefined
     return {
       kind: definition.kind,

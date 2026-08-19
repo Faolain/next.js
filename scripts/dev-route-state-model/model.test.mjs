@@ -239,7 +239,7 @@ test('Pages data membership belongs to one route generation', () => {
   )
 })
 
-test('one request can combine routing and conflict state from two scans', () => {
+test('one request uses one route generation for every route-state decision', () => {
   const model = new ParentModel({ publicFiles: ['/same'] })
   ready(model, [])
   model.startRequest('request', '/same')
@@ -249,9 +249,45 @@ test('one request can combine routing and conflict state from two scans', () => 
   model.step('request', 'dynamic-state-read')
   ready(model, [route('/same')])
   assert.deepEqual(model.run('request'), {
-    status: 500,
-    outcome: 'public-route-conflict',
+    status: 200,
+    outcome: 'public',
   })
+})
+
+test('a request retains its generated rewrite when a newer scan removes it', () => {
+  const model = new ParentModel()
+  const intercepted = route('/intercepted', {
+    interception: { source: '/feed' },
+  })
+  ready(model, [intercepted])
+  model.startRequest('request', '/feed', { rsc: true })
+  model.step('request', 'started')
+  publish(model, 'remove-rewrite', [])
+  assert.equal(model.run('request').outcome, 'app')
+})
+
+test('a request retains its dynamic matcher when a newer scan removes it', () => {
+  const model = new ParentModel()
+  const dynamic = route('/posts/[id]')
+  ready(model, [dynamic])
+  model.startRequest('request', '/posts/1')
+  model.step('request', 'started')
+  model.step('request', 'rewrites-read')
+  model.step('request', 'exact-state-read')
+  publish(model, 'remove-dynamic', [])
+  assert.equal(model.run('request').outcome, 'app')
+})
+
+test('compiler readiness remains live and separate from route state', () => {
+  const model = new ParentModel()
+  ready(model, [route('/route')])
+  model.startRequest('request', '/route')
+  model.step('request', 'started')
+  model.step('request', 'rewrites-read')
+  model.step('request', 'exact-state-read')
+  model.step('request', 'before-ensure')
+  model.setCompilerRoutes([])
+  assert.equal(model.run('request').status, 404)
 })
 
 test('Turbopack startup sends no route announcements', () => {
