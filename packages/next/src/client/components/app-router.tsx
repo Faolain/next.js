@@ -40,7 +40,7 @@ import {
   type AppRouterActionQueue,
   type GlobalErrorState,
 } from './app-router-instance'
-import { legacyUrgentBFCacheRestore } from './navigator'
+import { legacyUrgentBFCacheRestore, traverse } from './navigator'
 import { getRedirectTypeFromError, getURLFromRedirectError } from './redirect'
 import { isRedirectError } from './redirect-error'
 import { pingVisibleLinks } from './links'
@@ -49,7 +49,7 @@ import DefaultGlobalError from './builtin/global-error'
 import { RootLayoutBoundary } from '../../lib/framework/boundary-components'
 import type { StaticIndicatorState } from '../dev/hot-reloader/app/hot-reloader-app'
 import { getAssetTokenQuery } from '../../shared/lib/deployment-id'
-import { installHistoryHandlers } from './history-handlers'
+import { takeHistoryOwnership, writeHistory } from './history-handlers'
 
 const globalMutable: {
   pendingMpaPath?: string
@@ -91,9 +91,9 @@ function HistoryUpdater({
     ) {
       // This intentionally mutates React state, pushRef is overwritten to ensure additional push/replace calls do not trigger an additional history entry.
       pushRef.pendingPush = false
-      window.history.pushState(historyState, '', canonicalUrl)
+      writeHistory('pushState', historyState, canonicalUrl)
     } else {
-      window.history.replaceState(historyState, '', canonicalUrl)
+      writeHistory('replaceState', historyState, canonicalUrl)
     }
 
     setLastCommittedTree(tree)
@@ -283,7 +283,12 @@ function Router({
   }
 
   useEffect(() => {
-    return installHistoryHandlers()
+    const handoff = takeHistoryOwnership()
+    if (handoff.kind === 'reload') {
+      window.location.reload()
+    } else if (handoff.kind === 'restore') {
+      traverse(window.location.href, handoff.historyState)
+    }
   }, [])
 
   const { cache, tree, nextUrl, scrollRef, previousNextUrl } = state
