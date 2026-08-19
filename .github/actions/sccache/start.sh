@@ -1,31 +1,23 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Normalize TURBO_API and TURBO_TOKEN: prefer environment values and
-# fall back to Vercel's public API and the secret passed as an action input.
+# Default TURBO_API to Vercel's public API when the workflow does not set it.
 if [ -z "${TURBO_API:-}" ]; then
   export TURBO_API="https://api.vercel.com"
   echo "TURBO_API=${TURBO_API}" >> "$GITHUB_ENV"
 fi
 
+# Exported by `vercel/setup-turborepo-remote-cache-action`, and absent when that
+# step was skipped or failed. The remote cache setup below is optional for that
+# reason.
 if [ -z "${TURBO_TOKEN:-}" ]; then
-  if [ -n "${INPUT_TURBO_TOKEN:-}" ]; then
-    export TURBO_TOKEN="${INPUT_TURBO_TOKEN}"
-    echo "TURBO_TOKEN=${TURBO_TOKEN}" >> "$GITHUB_ENV"
-  else
-    echo "WARNING: no TURBO_TOKEN available"
-  fi
-fi
-
-if [ -z "${TURBO_TEAM:-}" ]; then
-  export TURBO_TEAM="vtest314-next-adapter-e2e-tests"
-  echo "TURBO_TEAM=${TURBO_TEAM}" >> "$GITHUB_ENV"
+  echo "WARNING: no TURBO_TOKEN available"
 fi
 
 echo "::add-mask::${TURBO_TOKEN:-}"
 echo "Cache endpoint: ${TURBO_API:0:9}..."
 echo "TURBO_TOKEN: ${TURBO_TOKEN:0:3}..."
-echo "TURBO_TEAM: ${TURBO_TEAM}"
+echo "TURBO_TEAM: ${TURBO_TEAM:-}"
 
 # Install vercel/sccache fork via cargo-binstall.
 # cargo-binstall is installed by .github/actions/setup-rust.
