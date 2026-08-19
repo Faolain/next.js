@@ -92,7 +92,10 @@ test('Pages data requests follow live route definitions', () => {
     outcome: 'page-data',
   })
   ready(model, [])
-  assert.equal(model.dataRequest('/_next/data/development/page.json').status, 404)
+  assert.equal(
+    model.dataRequest('/_next/data/development/page.json').status,
+    404
+  )
 })
 
 test('static metadata membership is replaced by each ordinary scan', () => {
@@ -167,17 +170,42 @@ test('a dynamic definition and matcher publish together', () => {
   assert.equal(model.request('/blog/a').status, 200)
 })
 
-test('atomic publication alone still allows an older complete view to win', () => {
+test('scans publish complete views in aggregation order', () => {
   const model = new ParentModel()
   ready(model, [route('/base')])
   model.startScan('older', [route('/base'), route('/first')])
   model.step('older', 'entered')
   model.step('older', 'membership-cleared')
   model.step('older', 'membership-derived')
-  publish(model, 'newer', [route('/base'), route('/first'), route('/second')])
+  model.startScan('newer', [route('/base'), route('/first'), route('/second')])
+  assert.throws(() => model.step('newer'), /waiting for an earlier scan/)
   model.run('older')
-  assert.deepEqual(model.digest().appFiles, ['/base', '/first'])
-  assert.equal(model.fs.definitions.has('/second'), false)
+  model.run('newer')
+  assert.deepEqual(model.digest().appFiles, ['/base', '/first', '/second'])
+  assert.equal(model.fs.definitions.has('/second'), true)
+})
+
+test('a queued scan retains the view captured by its aggregation', () => {
+  const model = new ParentModel()
+  const queuedView = [route('/captured')]
+  model.startScan('first', [route('/first')])
+  model.step('first', 'entered')
+  model.startScan('queued', queuedView)
+  queuedView.push(route('/too-late'))
+  model.run('first')
+  model.run('queued')
+  assert.deepEqual(model.digest().appFiles, ['/captured'])
+})
+
+test('a failed scan releases the next queued scan', () => {
+  const model = new ParentModel()
+  model.startScan('failing', [route('/rejected')], {
+    failAt: 'definitions',
+  })
+  model.startScan('recovery', [route('/recovered')])
+  assert.throws(() => model.run('failing'), /failed at definitions/)
+  model.run('recovery')
+  assert.deepEqual(model.digest().appFiles, ['/recovered'])
 })
 
 test('a failed scan leaves the previous generation intact', () => {
@@ -205,7 +233,10 @@ test('Pages data membership belongs to one route generation', () => {
   ready(model, [route('/old', { kind: 'page' })])
   ready(model, [])
   assert.equal(model.fs.nextDataRoutes.has('/old'), false)
-  assert.equal(model.dataRequest('/_next/data/development/old.json').status, 404)
+  assert.equal(
+    model.dataRequest('/_next/data/development/old.json').status,
+    404
+  )
 })
 
 test('one request can combine routing and conflict state from two scans', () => {
@@ -247,9 +278,7 @@ test('a Turbopack addition can be announced before JS discovery can route it', (
   ready(model, [route('/base')])
   model.updateTurbopack(['/base'])
   model.updateTurbopack(['/base', '/new'])
-  assert.deepEqual(model.announcements, [
-    { type: 'added', pathname: '/new' },
-  ])
+  assert.deepEqual(model.announcements, [{ type: 'added', pathname: '/new' }])
   assert.equal(model.request('/new').status, 404)
   publish(model, 'watchpack-add', [route('/base'), route('/new')])
   assert.equal(model.request('/new').status, 200)

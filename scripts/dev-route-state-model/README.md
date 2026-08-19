@@ -21,13 +21,12 @@ and cross-producer schedules that ordinary file mutation cannot make
 deterministic. Each later model commit changes one invariant and stays green
 before the matching production and end-to-end change is introduced.
 
-This revision derives a complete route generation privately and publishes it
-once. Partial and failed scans retain the previous generation, and Pages data
-membership plus generated interception rewrites have generation ownership.
-Overlapping scans can still publish complete generations out of order; that is
-kept as an explicit failing behavior for the next invariant. The model is proof
-scaffolding, not production architecture, and is removed at the end of the
-series.
+This revision also processes captured scan views in aggregation order. A later
+scan cannot begin while an earlier scan is suspended, so an older complete view
+cannot overwrite a newer one. Request-wide generation consistency and
+cross-producer Turbopack readiness remain explicitly broken for later
+invariants. The model is proof scaffolding, not production architecture, and is
+removed at the end of the series.
 
 ## Coverage map
 

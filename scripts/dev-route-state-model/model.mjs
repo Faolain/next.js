@@ -35,6 +35,8 @@ export class ParentModel {
     this.previousTurbopackRoutes = undefined
     this.announcements = []
     this.actors = new Map()
+    this.scanQueue = []
+    this.activeScan = undefined
   }
 
   get fs() {
@@ -56,7 +58,9 @@ export class ParentModel {
   }
 
   startScan(name, view, options = {}) {
-    this.#addActor(name, this.#scan(view, options))
+    this.#addActor(name, this.#scan([...view], options), { kind: 'scan' })
+    this.scanQueue.push(name)
+    this.#startNextScan()
   }
 
   *#scan(view, { failAt } = {}) {
@@ -116,9 +120,7 @@ export class ParentModel {
     yield 'dynamic-routes-replaced'
 
     this.routeState = candidate
-    const currentRoutes = new Set(
-      routes.map((entry) => entry.pathname)
-    )
+    const currentRoutes = new Set(routes.map((entry) => entry.pathname))
     if (this.bundler === 'webpack') {
       if (this.previousWatchpackRoutes) {
         this.#announceDiff(this.previousWatchpackRoutes, currentRoutes)
@@ -219,9 +221,26 @@ export class ParentModel {
   step(name, expected) {
     const actor = this.actors.get(name)
     assert(actor && !actor.done, `actor ${name} is not runnable`)
-    const result = actor.iterator.next()
+    assert(!actor.blocked, `actor ${name} is waiting for an earlier scan`)
+    let result
+    try {
+      result = actor.iterator.next()
+    } catch (error) {
+      actor.done = true
+      if (actor.kind === 'scan') {
+        assert.equal(this.activeScan, name)
+        this.activeScan = undefined
+        this.#startNextScan()
+      }
+      throw error
+    }
     actor.done = result.done
     actor.value = result.value
+    if (result.done && actor.kind === 'scan') {
+      assert.equal(this.activeScan, name)
+      this.activeScan = undefined
+      this.#startNextScan()
+    }
     if (expected) assert.equal(result.value, expected)
     return result
   }
@@ -244,10 +263,14 @@ export class ParentModel {
   }
 
   #announceDiff(previous, current) {
-    for (const pathname of sorted([...current].filter((x) => !previous.has(x)))) {
+    for (const pathname of sorted(
+      [...current].filter((x) => !previous.has(x))
+    )) {
       this.announcements.push({ type: 'added', pathname })
     }
-    for (const pathname of sorted([...previous].filter((x) => !current.has(x)))) {
+    for (const pathname of sorted(
+      [...previous].filter((x) => !current.has(x))
+    )) {
       this.announcements.push({ type: 'removed', pathname })
     }
   }
@@ -258,13 +281,28 @@ export class ParentModel {
     return (
       patternParts.length === pathnameParts.length &&
       patternParts.every((part, index) =>
-        part.startsWith('[') ? pathnameParts[index].length > 0 : part === pathnameParts[index]
+        part.startsWith('[')
+          ? pathnameParts[index].length > 0
+          : part === pathnameParts[index]
       )
     )
   }
 
-  #addActor(name, iterator) {
+  #startNextScan() {
+    if (this.activeScan !== undefined || this.scanQueue.length === 0) return
+    const name = this.scanQueue.shift()
+    this.activeScan = name
+    this.actors.get(name).blocked = false
+  }
+
+  #addActor(name, iterator, { kind = 'request' } = {}) {
     assert(!this.actors.has(name), `duplicate actor ${name}`)
-    this.actors.set(name, { iterator, done: false, value: undefined })
+    this.actors.set(name, {
+      iterator,
+      kind,
+      blocked: kind === 'scan',
+      done: false,
+      value: undefined,
+    })
   }
 }
