@@ -7,6 +7,7 @@
  * allowing the switcher to assign either module without `as unknown as`.
  */
 
+import { browser } from 'react-dom'
 import type { PostponedState, PrerenderOptions } from 'react-dom/static'
 import { resume, renderToReadableStream } from 'react-dom/server'
 import { prerender } from 'react-dom/static'
@@ -216,9 +217,21 @@ export function createPendingStream(): AnyStream {
   return new ReadableStream<Uint8Array>()
 }
 
-export function createRenderInBrowserAbortSignal(): AbortSignal {
+/**
+ * Aborting a resumed render with a recoverable reason tells React to leave the
+ * postponed boundary for the browser instead of reporting a render error.
+ */
+export function createRenderInBrowserAbortSignal(
+  reactBrowserBailout: boolean
+): AbortSignal {
   const controller = new AbortController()
-  controller.abort(new BailoutToCSRError('Render in Browser'))
+  const reason = 'Render in Browser'
+  if (reactBrowserBailout) {
+    // @ts-expect-error TODO: Update @types/react-dom to include the reason argument.
+    controller.abort(browser(reason))
+  } else {
+    controller.abort(new BailoutToCSRError(reason))
+  }
   return controller.signal
 }
 
