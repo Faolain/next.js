@@ -11,6 +11,8 @@ use std::{
     time::Duration,
 };
 
+// Only needed for the blocking `Listener::wait` below, which does not exist on wasm.
+#[cfg(not(target_family = "wasm"))]
 use event_listener::Listener as _;
 #[cfg(feature = "hanging_detection")]
 use tokio::time::{Timeout, timeout};
@@ -208,8 +210,20 @@ impl EventListener {
     ///
     /// This is the synchronous equivalent of `.await`-ing the `EventListener`.
     /// Only valid in synchronous contexts (e.g. backend operations).
+    ///
+    /// # Panics
+    ///
+    /// On wasm targets this always panics. `event-listener` gates its blocking `wait()` off for
+    /// `target_family = "wasm"` as a whole, even though `wasm32-wasip1-threads` can park threads.
+    ///
+    /// TODO: implement a real blocking wait for wasm targets that have threads, either by getting
+    /// `event-listener` to gate on thread availability rather than `target_family`, or by parking
+    /// on the listener ourselves. Until then, callers reached from wasm must use the async path.
     pub fn wait(self) {
+        #[cfg(not(target_family = "wasm"))]
         self.listener.wait();
+        #[cfg(target_family = "wasm")]
+        unimplemented!("EventListener::wait is not available on wasm targets");
     }
 }
 
