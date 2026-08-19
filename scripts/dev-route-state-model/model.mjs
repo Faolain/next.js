@@ -21,7 +21,7 @@ export class ParentModel {
     assert.match(bundler, /^(webpack|turbo)$/)
     this.bundler = bundler
     this.publicFiles = new Set(publicFiles)
-    this.fs = {
+    this.routeState = {
       appFiles: new Set(),
       pageFiles: new Set(),
       metadata: new Map(),
@@ -35,6 +35,10 @@ export class ParentModel {
     this.previousTurbopackRoutes = undefined
     this.announcements = []
     this.actors = new Map()
+  }
+
+  get fs() {
+    return this.routeState
   }
 
   digest() {
@@ -62,38 +66,43 @@ export class ParentModel {
     const routes = [...view]
     yield 'entered'
 
-    this.fs.appFiles.clear()
-    this.fs.pageFiles.clear()
-    this.fs.metadata.clear()
+    const candidate = {
+      appFiles: new Set(),
+      pageFiles: new Set(),
+      metadata: new Map(),
+      definitions: new Map(),
+      dynamicRoutes: [],
+      nextDataRoutes: new Set(),
+      beforeFiles: [],
+    }
     fail('clear')
     yield 'membership-cleared'
 
     for (const entry of routes) {
       if (entry.metadata) {
-        this.fs.metadata.set(entry.pathname, entry.definition)
+        candidate.metadata.set(entry.pathname, entry.definition)
       }
       if (entry.kind === 'app' && !entry.metadata) {
-        this.fs.appFiles.add(entry.pathname)
+        candidate.appFiles.add(entry.pathname)
       } else {
         if (entry.kind === 'page') {
-          this.fs.pageFiles.add(entry.pathname)
-          this.fs.nextDataRoutes.add(entry.pathname)
+          candidate.pageFiles.add(entry.pathname)
+          candidate.nextDataRoutes.add(entry.pathname)
         }
       }
     }
     fail('membership')
     yield 'membership-derived'
 
-    this.fs.definitions.clear()
     for (const entry of routes) {
-      this.fs.definitions.set(entry.pathname, entry)
+      candidate.definitions.set(entry.pathname, entry)
     }
     fail('definitions')
     yield 'definitions-replaced'
 
     for (const entry of routes) {
       if (entry.interception) {
-        this.fs.beforeFiles.push({
+        candidate.beforeFiles.push({
           source: entry.interception.source,
           destination: entry.pathname,
         })
@@ -102,10 +111,11 @@ export class ParentModel {
     fail('interception')
     yield 'interception-rewrites-appended'
 
-    this.fs.dynamicRoutes = [...routes, ...routes]
+    candidate.dynamicRoutes = [...routes, ...routes]
     fail('dynamic')
     yield 'dynamic-routes-replaced'
 
+    this.routeState = candidate
     const currentRoutes = new Set(
       routes.map((entry) => entry.pathname)
     )

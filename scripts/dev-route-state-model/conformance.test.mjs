@@ -202,6 +202,25 @@ function runScenario(scenario) {
   return { name: scenario.name, generations }
 }
 
-test('model reproduces the instrumented parent scenario transcripts', () => {
-  assert.deepEqual(scenarios.map(runScenario), parentObservations)
+function atomicPublicationExpectations() {
+  const expected = structuredClone(parentObservations)
+  for (const scenario of expected) {
+    for (const generation of scenario.generations) {
+      generation.state.nextDataRoutes = [...generation.state.pageFiles]
+      generation.state.allBeforeFilesRewrites = structuredClone(
+        generation.state.generatedInterceptionRewrites
+      )
+    }
+  }
+  const interception = expected.find(
+    (scenario) => scenario.name === 'interception-rewrite-lifecycle'
+  )
+  interception.generations[1].requests = [
+    { pathname: '/feed', status: 200, bodyClass: 'direct-feed' },
+  ]
+  return expected
+}
+
+test('atomic model changes only its declared parent observations', () => {
+  assert.deepEqual(scenarios.map(runScenario), atomicPublicationExpectations())
 })

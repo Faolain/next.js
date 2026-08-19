@@ -129,16 +129,17 @@ test('an active generated interception rewrite resolves an RSC source request', 
   assert.equal(model.request('/feed', { rsc: true }).outcome, 'app')
 })
 
-test('cleared membership alone does not hide a retained exact definition', () => {
+test('a scan exposes the previous generation while deriving membership', () => {
   const model = new ParentModel()
   ready(model, [route('/old')])
   model.startScan('update', [route('/new')])
   model.step('update', 'entered')
   model.step('update', 'membership-cleared')
+  assert.deepEqual(model.digest().appFiles, ['/old'])
   assert.equal(model.request('/old').outcome, 'app')
 })
 
-test('new membership is visible before its definition and still returns 404', () => {
+test('new membership remains private until its complete generation publishes', () => {
   const model = new ParentModel()
   ready(model, [route('/old')])
   model.setCompilerRoutes(['/old', '/new'])
@@ -146,11 +147,13 @@ test('new membership is visible before its definition and still returns 404', ()
   model.step('update', 'entered')
   model.step('update', 'membership-cleared')
   model.step('update', 'membership-derived')
-  assert(model.fs.appFiles.has('/new'))
+  assert.equal(model.fs.appFiles.has('/new'), false)
   assert.equal(model.request('/new').status, 404)
+  model.run('update')
+  assert.equal(model.request('/new').status, 200)
 })
 
-test('a dynamic definition is visible before its matcher and still returns 404', () => {
+test('a dynamic definition and matcher publish together', () => {
   const model = new ParentModel()
   ready(model, [])
   model.setCompilerRoutes(['/blog/[slug]'])
@@ -160,9 +163,11 @@ test('a dynamic definition is visible before its matcher and still returns 404',
   model.step('update', 'membership-derived')
   model.step('update', 'definitions-replaced')
   assert.equal(model.request('/blog/a').status, 404)
+  model.run('update')
+  assert.equal(model.request('/blog/a').status, 200)
 })
 
-test('overlapping scans can publish a hybrid of two filesystem views', () => {
+test('atomic publication alone still allows an older complete view to win', () => {
   const model = new ParentModel()
   ready(model, [route('/base')])
   model.startScan('older', [route('/base'), route('/first')])
@@ -171,40 +176,35 @@ test('overlapping scans can publish a hybrid of two filesystem views', () => {
   model.step('older', 'membership-derived')
   publish(model, 'newer', [route('/base'), route('/first'), route('/second')])
   model.run('older')
-  assert.deepEqual(model.digest().appFiles, ['/base', '/first', '/second'])
+  assert.deepEqual(model.digest().appFiles, ['/base', '/first'])
   assert.equal(model.fs.definitions.has('/second'), false)
 })
 
-test('a failed scan leaves partial shared writes visible', () => {
+test('a failed scan leaves the previous generation intact', () => {
   const model = new ParentModel()
   ready(model, [route('/old')])
   model.startScan('failing', [route('/new')], { failAt: 'dynamic' })
   assert.throws(() => model.run('failing'), /failed at dynamic/)
-  assert(model.fs.appFiles.has('/new'))
-  assert(model.fs.definitions.has('/new'))
-  assert.deepEqual(
-    model.fs.dynamicRoutes.map((entry) => entry.pathname),
-    ['/new', '/new']
-  )
+  assert(model.fs.appFiles.has('/old'))
+  assert.equal(model.fs.appFiles.has('/new'), false)
+  assert(model.fs.definitions.has('/old'))
 })
 
-test('generated interception rewrites survive source-route deletion', () => {
+test('generated interception rewrites belong to one route generation', () => {
   const model = new ParentModel()
   const intercepted = route('/intercepted', {
     interception: { source: '/feed' },
   })
   ready(model, [intercepted])
   ready(model, [])
-  assert.deepEqual(model.fs.beforeFiles, [
-    { source: '/feed', destination: '/intercepted' },
-  ])
+  assert.deepEqual(model.fs.beforeFiles, [])
 })
 
-test('Pages data membership survives route deletion but is not routable', () => {
+test('Pages data membership belongs to one route generation', () => {
   const model = new ParentModel()
   ready(model, [route('/old', { kind: 'page' })])
   ready(model, [])
-  assert(model.fs.nextDataRoutes.has('/old'))
+  assert.equal(model.fs.nextDataRoutes.has('/old'), false)
   assert.equal(model.dataRequest('/_next/data/development/old.json').status, 404)
 })
 
