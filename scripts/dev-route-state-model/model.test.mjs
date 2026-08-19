@@ -290,32 +290,74 @@ test('compiler readiness remains live and separate from route state', () => {
   assert.equal(model.run('request').status, 404)
 })
 
-test('Turbopack startup sends no route announcements', () => {
-  const model = new ParentModel({ bundler: 'turbo' })
-  ready(model, [route('/base')])
-  model.updateTurbopack(['/base'])
-  assert.deepEqual(model.announcements, [])
+for (const firstProducer of ['turbopack', 'watchpack']) {
+  test(`Turbopack adds only after both producers (${firstProducer} first)`, () => {
+    const model = new ParentModel({ bundler: 'turbo' })
+    ready(model, [route('/base')])
+    model.updateTurbopack(['/base'])
+
+    if (firstProducer === 'turbopack') {
+      model.updateTurbopack(['/base', '/new'])
+      assert.deepEqual(model.announcements, [])
+      publish(model, 'watchpack-add', [route('/base'), route('/new')])
+    } else {
+      publish(model, 'watchpack-add', [route('/base'), route('/new')])
+      assert.deepEqual(model.announcements, [])
+      model.updateTurbopack(['/base', '/new'])
+    }
+
+    assert.deepEqual(model.announcements, [{ type: 'added', pathname: '/new' }])
+    assert.equal(model.request('/new').status, 200)
+  })
+}
+
+for (const firstProducer of ['turbopack', 'watchpack']) {
+  test(`Turbopack removes only after both producers (${firstProducer} first)`, () => {
+    const model = new ParentModel({ bundler: 'turbo' })
+    ready(model, [route('/base'), route('/old')])
+    model.updateTurbopack(['/base', '/old'])
+
+    if (firstProducer === 'turbopack') {
+      model.updateTurbopack(['/base'])
+      assert.deepEqual(model.announcements, [])
+      publish(model, 'watchpack-remove', [route('/base')])
+    } else {
+      publish(model, 'watchpack-remove', [route('/base')])
+      assert.deepEqual(model.announcements, [])
+      model.updateTurbopack(['/base'])
+    }
+
+    assert.deepEqual(model.announcements, [
+      { type: 'removed', pathname: '/old' },
+    ])
+  })
+}
+
+test('Turbopack startup is silent regardless of producer order', () => {
+  const turbopackFirst = new ParentModel({ bundler: 'turbo' })
+  turbopackFirst.updateTurbopack(['/base', '/compiler-only'])
+  publish(turbopackFirst, 'startup', [route('/base')])
+
+  const watchpackFirst = new ParentModel({ bundler: 'turbo' })
+  publish(watchpackFirst, 'startup', [route('/base')])
+  watchpackFirst.updateTurbopack(['/base', '/compiler-only'])
+
+  assert.deepEqual(turbopackFirst.announcements, [])
+  assert.deepEqual(watchpackFirst.announcements, [])
 })
 
-test('Turbopack announces additions and removals from committed entrypoints', () => {
-  const model = new ParentModel({ bundler: 'turbo' })
-  ready(model, [route('/base')])
-  model.updateTurbopack(['/base'])
-  model.updateTurbopack(['/base', '/new'])
-  model.updateTurbopack(['/base'])
-  assert.deepEqual(model.announcements, [
-    { type: 'added', pathname: '/new' },
-    { type: 'removed', pathname: '/new' },
-  ])
-})
-
-test('a Turbopack addition can be announced before JS discovery can route it', () => {
-  const model = new ParentModel({ bundler: 'turbo' })
-  ready(model, [route('/base')])
-  model.updateTurbopack(['/base'])
-  model.updateTurbopack(['/base', '/new'])
-  assert.deepEqual(model.announcements, [{ type: 'added', pathname: '/new' }])
-  assert.equal(model.request('/new').status, 404)
-  publish(model, 'watchpack-add', [route('/base'), route('/new')])
-  assert.equal(model.request('/new').status, 200)
-})
+for (const producer of ['turbopack', 'watchpack']) {
+  test(`a transient ${producer}-only route is never announced`, () => {
+    const model = new ParentModel({ bundler: 'turbo' })
+    ready(model, [route('/base')])
+    model.updateTurbopack(['/base'])
+    if (producer === 'turbopack') {
+      model.updateTurbopack(['/base', '/transient'])
+      model.updateTurbopack(['/base'])
+    } else {
+      publish(model, 'add', [route('/base'), route('/transient')])
+      publish(model, 'remove', [route('/base')])
+    }
+    assert.deepEqual(model.announcements, [])
+  })
+}

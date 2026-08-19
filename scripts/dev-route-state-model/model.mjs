@@ -32,7 +32,10 @@ export class ParentModel {
     }
     this.compilerRoutes = new Set()
     this.previousWatchpackRoutes = undefined
-    this.previousTurbopackRoutes = undefined
+    this.watchpackRoutes = undefined
+    this.turbopackRoutes = undefined
+    this.announcedTurbopackRoutes = undefined
+    this.observedWatchpackRoutes = new Set()
     this.announcements = []
     this.actors = new Map()
     this.scanQueue = []
@@ -126,6 +129,8 @@ export class ParentModel {
         this.#announceDiff(this.previousWatchpackRoutes, currentRoutes)
       }
       this.previousWatchpackRoutes = currentRoutes
+    } else {
+      this.#updateWatchpack(currentRoutes)
     }
     yield 'announcements-sent'
     return 'completed'
@@ -133,10 +138,9 @@ export class ParentModel {
 
   updateTurbopack(routes) {
     const current = new Set(routes)
-    const previous = this.previousTurbopackRoutes
-    this.previousTurbopackRoutes = current
+    this.turbopackRoutes = current
     this.compilerRoutes = current
-    if (previous) this.#announceDiff(previous, current)
+    this.#reconcileTurbopackAnnouncements()
   }
 
   setCompilerRoutes(routes) {
@@ -273,6 +277,61 @@ export class ParentModel {
       [...previous].filter((x) => !current.has(x))
     )) {
       this.announcements.push({ type: 'removed', pathname })
+    }
+  }
+
+  #updateWatchpack(routes) {
+    this.watchpackRoutes = new Set(routes)
+    for (const pathname of this.watchpackRoutes) {
+      this.observedWatchpackRoutes.add(pathname)
+    }
+    this.#reconcileTurbopackAnnouncements()
+  }
+
+  #reconcileTurbopackAnnouncements() {
+    if (!this.watchpackRoutes || !this.turbopackRoutes) return
+    if (!this.announcedTurbopackRoutes) {
+      this.announcedTurbopackRoutes = new Set([
+        ...this.watchpackRoutes,
+        ...this.turbopackRoutes,
+      ])
+      return
+    }
+
+    const previous = this.announcedTurbopackRoutes
+    const ready = new Set()
+    for (const pathname of new Set([
+      ...this.watchpackRoutes,
+      ...this.turbopackRoutes,
+    ])) {
+      const watchpackHasRoute = this.watchpackRoutes.has(pathname)
+      const turbopackHasRoute = this.turbopackRoutes.has(pathname)
+      if (
+        (watchpackHasRoute && turbopackHasRoute) ||
+        (watchpackHasRoute !== turbopackHasRoute && previous.has(pathname))
+      ) {
+        ready.add(pathname)
+      }
+    }
+
+    for (const pathname of sorted([...ready].filter((x) => !previous.has(x)))) {
+      this.announcements.push({ type: 'added', pathname })
+    }
+    for (const pathname of sorted(
+      [...previous].filter(
+        (x) => !ready.has(x) && this.observedWatchpackRoutes.has(x)
+      )
+    )) {
+      this.announcements.push({ type: 'removed', pathname })
+    }
+    this.announcedTurbopackRoutes = ready
+    for (const pathname of this.observedWatchpackRoutes) {
+      if (
+        !this.watchpackRoutes.has(pathname) &&
+        !this.turbopackRoutes.has(pathname)
+      ) {
+        this.observedWatchpackRoutes.delete(pathname)
+      }
     }
   }
 

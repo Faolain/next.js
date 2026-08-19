@@ -24,8 +24,10 @@ before the matching production and end-to-end change is introduced.
 This revision also captures one published route generation for every
 route-state decision in a request, including generated rewrites, exact and
 dynamic matching, and the later public-file conflict check. Compiler readiness
-remains separately owned. Cross-producer Turbopack readiness is the one
-remaining explicitly broken invariant. The model is proof scaffolding, not
+remains separately owned. Turbopack route announcements now reconcile complete
+Watchpack and committed-entrypoint generations: startup is silent, additions
+wait for presence in both, removals wait for absence from both, and
+single-producer transients emit nothing. The model is proof scaffolding, not
 production architecture, and is removed at the end of the series.
 
 ## Coverage map
