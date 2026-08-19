@@ -31,6 +31,7 @@ import {
 import { getSortedRoutes } from '../../../shared/lib/router/utils'
 import { sortByPageExts } from '../../../build/sort-by-page-exts'
 import { normalizeCatchAllRoutes } from './normalize-catchall-routes'
+import { createSerializedAsyncCallback } from './serialized-async-callback'
 import { verifyAndRunTypeScript } from '../../../lib/verify-typescript-setup'
 import { verifyPartytownSetup } from '../../../lib/verify-partytown-setup'
 import { getNamedRouteRegex } from '../../../shared/lib/router/utils/route-regex'
@@ -436,20 +437,49 @@ async function startWatcher(
     let previousClientRouterFilters: any
     let previousConflictingPagePaths: Set<string> = new Set()
     let hadInitialScan = false
+    let updateScanCount = 0
     let previousDuplicatePagePaths: Set<string> = new Set()
 
     const routeTypesFilePath = path.join(distDir, 'types', 'routes.d.ts')
     const validatorFilePath = path.join(distDir, 'types', 'validator.ts')
 
     let initialWatchTime = performance.now() + performance.timeOrigin
-    wp.on('aggregated', async () => {
+    const processAggregate = async (
+      knownFiles: ReturnType<Watchpack['getTimeInfoEntries']>
+    ) => {
       const isInitialScan = !hadInitialScan
       hadInitialScan = true
+      let updateScanNumber: number | undefined
+      if (
+        !isInitialScan &&
+        process.env.__NEXT_TEST_MODE &&
+        process.env.NEXT_TEST_DEV_ROUTE_SCAN_PAUSE_FILE !== undefined
+      ) {
+        const pauseFile = path.isAbsolute(
+          process.env.NEXT_TEST_DEV_ROUTE_SCAN_PAUSE_FILE
+        )
+          ? process.env.NEXT_TEST_DEV_ROUTE_SCAN_PAUSE_FILE
+          : path.join(dir, process.env.NEXT_TEST_DEV_ROUTE_SCAN_PAUSE_FILE)
+        const claimedPauseFile = `${pauseFile}.claimed`
+        try {
+          fs.renameSync(pauseFile, claimedPauseFile)
+          updateScanNumber = ++updateScanCount
+        } catch (error) {
+          if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
+        }
+        if (updateScanNumber !== undefined) {
+          console.log(`[next-test] dev route scan ${updateScanNumber} paused`)
+          while (fs.existsSync(claimedPauseFile)) {
+            await new Promise((resume) => setTimeout(resume, 10))
+          }
+        } else if (updateScanCount > 0) {
+          updateScanNumber = ++updateScanCount
+        }
+      }
       let writeEnvDefinitions = false
       let typescriptStatusFromLastAggregation = enabledTypeScript
       let middlewareMatchers: ProxyMatcher[] | undefined
       const routedPages: string[] = []
-      const knownFiles = wp.getTimeInfoEntries()
       const appPaths: Record<string, string[]> = {}
       const pageNameSet = new Set<string>()
       const conflictingAppPagePaths = new Set<string>()
@@ -1275,6 +1305,11 @@ async function startWatcher(
           },
           interceptionRoutes,
         })
+        if (updateScanNumber !== undefined) {
+          console.log(
+            `[next-test] dev route scan ${updateScanNumber} published`
+          )
+        }
         // For Turbopack ADDED_PAGE and REMOVED_PAGE are implemented in hot-reloader-turbopack.ts
         // in order to avoid a race condition where ADDED_PAGE and REMOVED_PAGE are sent before Turbopack picked up the file change.
         if (!opts.turbo) {
@@ -1421,6 +1456,30 @@ async function startWatcher(
           Log.warn('Failed to reload dynamic routes:', e)
         }
       }
+    }
+    const handleAggregate = createSerializedAsyncCallback(processAggregate)
+    wp.on('aggregated', () => {
+      // Watchpack does not await async event listeners. Capture this event's
+      // view immediately, then process complete scans in aggregation order.
+      const knownFiles = new Map(wp.getTimeInfoEntries())
+      if (
+        updateScanCount > 0 &&
+        process.env.__NEXT_TEST_MODE &&
+        process.env.NEXT_TEST_DEV_ROUTE_SCAN_CAPTURE_PATH !== undefined &&
+        knownFiles.has(
+          path.join(dir, process.env.NEXT_TEST_DEV_ROUTE_SCAN_CAPTURE_PATH)
+        )
+      ) {
+        console.log('[next-test] dev route scan 2 view captured')
+      }
+      void handleAggregate(knownFiles).catch((error) => {
+        if (!resolved) {
+          reject(error)
+          resolved = true
+        } else {
+          Log.warn('Failed to reload dynamic routes:', error)
+        }
+      })
     })
 
     wp.watch({ directories: [dir], startTime: 0 })
