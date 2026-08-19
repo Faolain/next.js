@@ -47,6 +47,14 @@ describe('history changes before hydration', () => {
       ).toBe('true')
     })
   }
+
+  function readRouterSearch(
+    browser: Awaited<ReturnType<typeof next.browser>>
+  ): Promise<string> {
+    return browser.eval(
+      'document.getElementById("router-search")?.textContent ?? ""'
+    )
+  }
   async function loadWithHydrationBlocked(path: string, readySelector: string) {
     let page: Playwright.Page
     let releaseScripts: () => void
@@ -85,14 +93,17 @@ describe('history changes before hydration', () => {
   }
 
   it('restores the tree stored on an entry traversed to before hydration', async () => {
-    const { browser, releaseScripts, documentMarker } =
+    const { browser, page, releaseScripts, documentMarker } =
       await navigateThenReloadWithHydrationBlocked('/', 'to-post', '#post')
+    const pageErrors: string[] = []
+    page.on('pageerror', (error) => pageErrors.push(error.message))
     await browser.back({ waitUntil: 'commit' })
     expect(new URL(await browser.url()).pathname).toBe('/')
     releaseScripts()
     await waitForSelector(browser, '#home')
     await waitForHydration(browser)
     expect(await browser.eval('window.__documentMarker')).toBe(documentMarker)
+    expect(pageErrors).toEqual([])
   })
 
   it('restores rendered search state stored on the traversed entry', async () => {
@@ -138,6 +149,107 @@ describe('history changes before hydration', () => {
     expect(await browser.eval('window.__documentMarker')).toBe(documentMarker)
   })
 
+  it('keeps the document activation entry recognizable and restorable', async () => {
+    const { browser, page, releaseScripts, documentMarker } =
+      await loadWithHydrationBlocked('/post', '#post')
+    await page.evaluate(() => {
+      window.history.pushState(Object.freeze({}), '', '/post?early=push')
+      setTimeout(() => window.history.back(), 0)
+    })
+    await retry(async () => {
+      expect(new URL(page.url()).search).toBe('')
+    })
+    releaseScripts()
+    await waitForHydration(browser)
+    await retry(async () => {
+      expect(await readRouterPathname(browser)).toBe('/post')
+    })
+    expect(await browser.eval('window.__documentMarker')).toBe(documentMarker)
+    const hydratedDocumentMarker = await browser.eval(
+      'window.__documentMarker = Math.random()'
+    )
+    await browser.forward()
+    await retry(async () => {
+      expect(await readRouterSearch(browser)).toBe('early=push')
+    })
+    expect(await browser.eval('window.__documentMarker')).toBe(
+      hydratedDocumentMarker
+    )
+    await browser.back()
+    await retry(async () => {
+      expect(await readRouterSearch(browser)).toBe('')
+    })
+    expect(await browser.eval('window.__documentMarker')).toBe(
+      hydratedDocumentMarker
+    )
+  })
+
+  describe.each([
+    { method: 'pushState' as const, search: '?after=back-push' },
+    { method: 'replaceState' as const, search: '?after=back-replace' },
+  ])('$method after an early traversal', ({ method, search }) => {
+    it('inherits the tree from the traversed-to entry', async () => {
+      const { browser, page, releaseScripts, documentMarker } =
+        await navigateThenReloadWithHydrationBlocked('/', 'to-post', '#post')
+      await browser.back({ waitUntil: 'commit' })
+      await page.evaluate(
+        ({ method, search }) => {
+          window.history[method](
+            Object.freeze({ thirdParty: 'preserved' }),
+            '',
+            `/${search}`
+          )
+        },
+        { method, search }
+      )
+      releaseScripts()
+      await waitForSelector(browser, '#home')
+      await waitForHydration(browser)
+      await retry(async () => {
+        expect(await readRouterSearch(browser)).toBe(search.slice(1))
+      })
+      await browser.elementById('to-post').click()
+      await waitForSelector(browser, '#post')
+      await browser.back()
+      await waitForSelector(browser, '#home')
+      expect(new URL(await browser.url()).search).toBe(search)
+      expect(await browser.eval('window.history.state.thirdParty')).toBe(
+        'preserved'
+      )
+      expect(await browser.eval('window.__documentMarker')).toBe(documentMarker)
+    })
+  })
+
+  it('does not mutate state passed to native history methods', async () => {
+    const browser = await next.browser('/post')
+    const documentMarker = await browser.eval(
+      'window.__documentMarker = Math.random()'
+    )
+    const inputs = await browser.eval(() => {
+      const replaceState = Object.freeze({ thirdParty: 'replace' })
+      window.history.replaceState(replaceState, '', '/post?external=replace')
+      const pushState = Object.freeze({ thirdParty: 'push' })
+      window.history.pushState(pushState, '', '/post?external=push')
+      return { replaceState, pushState }
+    })
+    expect(inputs).toEqual({
+      replaceState: { thirdParty: 'replace' },
+      pushState: { thirdParty: 'push' },
+    })
+    await retry(async () => {
+      expect(await readRouterSearch(browser)).toBe('external=push')
+    })
+    expect(await browser.eval('window.history.state.thirdParty')).toBe('push')
+    await browser.back()
+    await retry(async () => {
+      expect(await readRouterSearch(browser)).toBe('external=replace')
+    })
+    expect(await browser.eval('window.history.state.thirdParty')).toBe(
+      'replace'
+    )
+    expect(await browser.eval('window.__documentMarker')).toBe(documentMarker)
+  })
+
   it('treats a fragment traversal as the same rendered route', async () => {
     const { browser, page, releaseScripts, documentMarker } =
       await loadWithHydrationBlocked('/post', '#post')
@@ -161,5 +273,35 @@ describe('history changes before hydration', () => {
       expect(await readRouterPathname(browser)).toBe('/post')
     })
     expect(await browser.eval('window.__documentMarker')).toBe(documentMarker)
+  })
+
+  it('reloads an entry whose router state cannot be restored', async () => {
+    const { browser, page, releaseScripts, documentMarker } =
+      await loadWithHydrationBlocked('/post', '#post')
+    await page.evaluate(() => {
+      History.prototype.pushState.call(
+        window.history,
+        { foreign: true },
+        '',
+        '/post?foreign=1'
+      )
+      History.prototype.pushState.call(
+        window.history,
+        { foreign: true },
+        '',
+        '/post?foreign=2'
+      )
+      window.history.back()
+    })
+    await retry(async () => {
+      expect(new URL(page.url()).search).toBe('?foreign=1')
+    })
+    releaseScripts()
+    await retry(async () => {
+      expect(await browser.eval('window.__documentMarker')).not.toBe(
+        documentMarker
+      )
+      expect(await readRouterSearch(browser)).toBe('foreign=1')
+    })
   })
 })
