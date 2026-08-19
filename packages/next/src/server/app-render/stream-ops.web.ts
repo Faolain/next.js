@@ -28,6 +28,7 @@ import {
 import { createInlinedDataReadableStream } from './use-flight-response'
 import { processPrelude as webProcessPrelude } from './app-render-prerender-utils'
 import type { AnyStream as AnyStreamType } from './app-render-prerender-utils'
+import { BailoutToCSRError } from '../../shared/lib/lazy-dynamic/bailout-to-csr'
 
 // ---------------------------------------------------------------------------
 // Shared types
@@ -213,6 +214,12 @@ export function createNodeInlinedDataStream(
 
 export function createPendingStream(): AnyStream {
   return new ReadableStream<Uint8Array>()
+}
+
+export function createRenderInBrowserAbortSignal(): AbortSignal {
+  const controller = new AbortController()
+  controller.abort(new BailoutToCSRError('Render in Browser'))
+  return controller.signal
 }
 
 export function createOnHeadersCallback(

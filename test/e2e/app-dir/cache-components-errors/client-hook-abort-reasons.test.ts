@@ -608,13 +608,13 @@ describe('Cache Components Errors - Client Hook Abort Reasons', () => {
                      at usePathname (webpack:///<next-src>)
                      at UsePathname (webpack:///app/client-hook-abort-reasons/client.tsx:22:14)
                      at Page (webpack:///app/client-hook-abort-reasons/normal/use-pathname/[id]/page.tsx:7:7)
-                   561 |           // hang here and never resolve. This will cause the currently
-                   562 |           // rendering component to effectively be a dynamic hole.
-                 > 563 |           React.use(
+                   554 |           // hang here and never resolve. This will cause the currently
+                   555 |           // rendering component to effectively be a dynamic hole.
+                 > 556 |           React.use(
                        |                 ^
-                   564 |             makeClientHookHangingPromise(
-                   565 |               workUnitStore.renderSignal,
-                   566 |               new ClientHookDynamicError(workStore.route, expression) {
+                   557 |             makeClientHookHangingPromise(
+                   558 |               workUnitStore.renderSignal,
+                   559 |               new ClientHookDynamicError(workStore.route, expression) {
                    digest: 'CLIENT_HOOK_DYNAMIC'
                  }
                  To debug the issue, start the app in development mode by running \`next dev\`, then open "/client-hook-abort-reasons/normal/use-pathname/[id]" in your browser to investigate the error.
@@ -898,13 +898,13 @@ describe('Cache Components Errors - Client Hook Abort Reasons', () => {
                      at useParams (webpack:///<next-src>)
                      at UseParams (webpack:///app/client-hook-abort-reasons/client.tsx:17:12)
                      at Page (webpack:///app/client-hook-abort-reasons/normal/use-params/[id]/page.tsx:8:7)
-                   561 |           // hang here and never resolve. This will cause the currently
-                   562 |           // rendering component to effectively be a dynamic hole.
-                 > 563 |           React.use(
+                   554 |           // hang here and never resolve. This will cause the currently
+                   555 |           // rendering component to effectively be a dynamic hole.
+                 > 556 |           React.use(
                        |                 ^
-                   564 |             makeClientHookHangingPromise(
-                   565 |               workUnitStore.renderSignal,
-                   566 |               new ClientHookDynamicError(workStore.route, expression) {
+                   557 |             makeClientHookHangingPromise(
+                   558 |               workUnitStore.renderSignal,
+                   559 |               new ClientHookDynamicError(workStore.route, expression) {
                    digest: 'CLIENT_HOOK_DYNAMIC'
                  }
                  To debug the issue, start the app in development mode by running \`next dev\`, then open "/client-hook-abort-reasons/normal/use-params/[id]" in your browser to investigate the error.
@@ -1188,13 +1188,13 @@ describe('Cache Components Errors - Client Hook Abort Reasons', () => {
                      at useSelectedLayoutSegments (webpack:///<next-src>)
                      at UseSelectedLayoutSegments (webpack:///app/client-hook-abort-reasons/client.tsx:37:28)
                      at Page (webpack:///app/client-hook-abort-reasons/normal/use-selected-layout-segments/[id]/page.tsx:7:7)
-                   561 |           // hang here and never resolve. This will cause the currently
-                   562 |           // rendering component to effectively be a dynamic hole.
-                 > 563 |           React.use(
+                   554 |           // hang here and never resolve. This will cause the currently
+                   555 |           // rendering component to effectively be a dynamic hole.
+                 > 556 |           React.use(
                        |                 ^
-                   564 |             makeClientHookHangingPromise(
-                   565 |               workUnitStore.renderSignal,
-                   566 |               new ClientHookDynamicError(workStore.route, expression) {
+                   557 |             makeClientHookHangingPromise(
+                   558 |               workUnitStore.renderSignal,
+                   559 |               new ClientHookDynamicError(workStore.route, expression) {
                    digest: 'CLIENT_HOOK_DYNAMIC'
                  }
                  To debug the issue, start the app in development mode by running \`next dev\`, then open "/client-hook-abort-reasons/normal/use-selected-layout-segments/[id]" in your browser to investigate the error.
@@ -1478,13 +1478,13 @@ describe('Cache Components Errors - Client Hook Abort Reasons', () => {
                      at useSelectedLayoutSegment (webpack:///<next-src>)
                      at UseSelectedLayoutSegment (webpack:///app/client-hook-abort-reasons/client.tsx:32:27)
                      at Page (webpack:///app/client-hook-abort-reasons/normal/use-selected-layout-segment/[id]/page.tsx:8:7)
-                   561 |           // hang here and never resolve. This will cause the currently
-                   562 |           // rendering component to effectively be a dynamic hole.
-                 > 563 |           React.use(
+                   554 |           // hang here and never resolve. This will cause the currently
+                   555 |           // rendering component to effectively be a dynamic hole.
+                 > 556 |           React.use(
                        |                 ^
-                   564 |             makeClientHookHangingPromise(
-                   565 |               workUnitStore.renderSignal,
-                   566 |               new ClientHookDynamicError(workStore.route, expression) {
+                   557 |             makeClientHookHangingPromise(
+                   558 |               workUnitStore.renderSignal,
+                   559 |               new ClientHookDynamicError(workStore.route, expression) {
                    digest: 'CLIENT_HOOK_DYNAMIC'
                  }
                  To debug the issue, start the app in development mode by running \`next dev\`, then open "/client-hook-abort-reasons/normal/use-selected-layout-segment/[id]" in your browser to investigate the error.
@@ -2198,13 +2198,13 @@ describe('Cache Components Errors - Client Hook Abort Reasons', () => {
                      at useParams (webpack:///<next-src>)
                      at UseParams (webpack:///app/client-hook-abort-reasons/client.tsx:17:12)
                      at Page (webpack:///app/client-hook-abort-reasons/sync-io/use-params/[id]/page.tsx:7:7)
-                   561 |           // hang here and never resolve. This will cause the currently
-                   562 |           // rendering component to effectively be a dynamic hole.
-                 > 563 |           React.use(
+                   554 |           // hang here and never resolve. This will cause the currently
+                   555 |           // rendering component to effectively be a dynamic hole.
+                 > 556 |           React.use(
                        |                 ^
-                   564 |             makeClientHookHangingPromise(
-                   565 |               workUnitStore.renderSignal,
-                   566 |               new ClientHookDynamicError(workStore.route, expression) {
+                   557 |             makeClientHookHangingPromise(
+                   558 |               workUnitStore.renderSignal,
+                   559 |               new ClientHookDynamicError(workStore.route, expression) {
                    digest: 'CLIENT_HOOK_DYNAMIC'
                  }
                  To debug the issue, start the app in development mode by running \`next dev\`, then open "/client-hook-abort-reasons/sync-io/use-params/[id]" in your browser to investigate the error.
@@ -2697,13 +2697,13 @@ describe('Cache Components Errors - Client Hook Abort Reasons', () => {
                      at useSelectedLayoutSegment (webpack:///<next-src>)
                      at UseSelectedLayoutSegment (webpack:///app/client-hook-abort-reasons/client.tsx:32:27)
                      at Page (webpack:///app/client-hook-abort-reasons/sync-io/use-selected-layout-segment/[id]/page.tsx:8:7)
-                   561 |           // hang here and never resolve. This will cause the currently
-                   562 |           // rendering component to effectively be a dynamic hole.
-                 > 563 |           React.use(
+                   554 |           // hang here and never resolve. This will cause the currently
+                   555 |           // rendering component to effectively be a dynamic hole.
+                 > 556 |           React.use(
                        |                 ^
-                   564 |             makeClientHookHangingPromise(
-                   565 |               workUnitStore.renderSignal,
-                   566 |               new ClientHookDynamicError(workStore.route, expression) {
+                   557 |             makeClientHookHangingPromise(
+                   558 |               workUnitStore.renderSignal,
+                   559 |               new ClientHookDynamicError(workStore.route, expression) {
                    digest: 'CLIENT_HOOK_DYNAMIC'
                  }
                  To debug the issue, start the app in development mode by running \`next dev\`, then open "/client-hook-abort-reasons/sync-io/use-selected-layout-segment/[id]" in your browser to investigate the error.

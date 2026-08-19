@@ -53,6 +53,7 @@ import {
   streamToString,
   createWebInlinedDataStream,
   createPendingStream,
+  createRenderInBrowserAbortSignal,
   createOnHeadersCallback,
   resumeAndAbort,
   renderToWebFlightStream,
@@ -181,7 +182,6 @@ import { getStackWithoutErrorMessage } from '../../lib/format-server-error'
 import { extractNextErrorCode } from '../../lib/error-telemetry-utils'
 import {
   accessedDynamicData,
-  createRenderInBrowserAbortSignal,
   formatDynamicAPIAccesses,
   isPrerenderInterruptedError,
   createDynamicTrackingState,
